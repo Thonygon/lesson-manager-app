@@ -131,7 +131,7 @@ export function NotificationsProvider({ children }: PropsWithChildren) {
   }, [refresh]);
   useEffect(() => {
     if (!userId) return;
-    const timer = setInterval(() => { if (AppState.currentState === 'active') void refresh(); }, REFRESH_MS);
+    const timer = setInterval(() => { if (AppState.currentState === 'active') void refresh(true); }, REFRESH_MS);
     return () => clearInterval(timer);
   }, [refresh, userId]);
   const enableSystemNotifications = useCallback(async () => {
