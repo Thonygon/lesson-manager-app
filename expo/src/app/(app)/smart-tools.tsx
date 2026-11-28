@@ -179,6 +179,9 @@ export default function SmartToolsScreen() {
       if (error instanceof GenerationReuseError) { setReuseMatches(error.matches); setPendingReuseInput(confirmedInput || { ...input }); setConfirmReuse(true); setMessage(''); }
       else if (error instanceof GenerationRequestError) setMessage(error.code === 'exam_type_limit' ? t('smart.examTooMany', { sections: examRule.sections }) : t(error.code === 'teacher_access_required' ? 'smart.teacherAccessRequired' : error.code === 'teaching_access_unavailable' ? 'smart.teacherAccessUnavailable' : error.code === 'permission_blocked' ? 'smart.permissionDenied' : error.code === 'limit_reached' ? 'smart.limitReached' : error.code === 'cooldown_active' ? 'smart.cooldown' : error.code === 'usage_unavailable' ? 'smart.usageUnavailable' : error.code === 'provider_unavailable' ? 'smart.providerUnavailable' : error.code === 'reuse_unavailable' || error.phase === 'similar_resources' ? 'smart.reuseLookupFailed' : 'smart.generationFailed'));
       else setMessage(messageOf(error, t('smart.saveFailed')));
+      if (error instanceof GenerationRequestError && error.operationId && /^[0-9a-f-]{36}$/i.test(error.operationId)) {
+        setMessage((current) => `${current} · ID: ${error.operationId}`);
+      }
     } finally { setBusy(false); }
   };
   const generateUnit = async (unitIndex: number) => {
@@ -189,7 +192,7 @@ export default function SmartToolsScreen() {
       const savedDocument = await syncGeneratedProgramUnit(savedResourceId, document, unitIndex, generationId);
       setResult({ ...result, document: savedDocument });
       setMessageTone('success'); setMessage(t(programReady(savedDocument) ? 'smart.programComplete' : 'smart.programUnitSaved', { number: unitIndex + 1 }));
-    } catch (error) { setMessageTone('error'); setMessage(error instanceof GenerationRequestError ? t(error.code === 'provider_unavailable' ? 'smart.providerUnavailable' : 'smart.generationFailed') : messageOf(error, t('smart.saveFailed'))); }
+    } catch (error) { setMessageTone('error'); setMessage(error instanceof GenerationRequestError ? `${t(error.code === 'provider_unavailable' ? 'smart.providerUnavailable' : 'smart.generationFailed')}${error.operationId && /^[0-9a-f-]{36}$/i.test(error.operationId) ? ` · ID: ${error.operationId}` : ''}` : messageOf(error, t('smart.saveFailed'))); }
     finally { setUnitBusy(null); }
   };
   const save = async () => {

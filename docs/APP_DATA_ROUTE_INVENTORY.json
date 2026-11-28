@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "scope": "Expo API routes only; does not assert legal basis, retention, processor contracts, or complete client-side data mapping",
+  "routes": [
+    {"path":"admin-access+api.ts","access":"admin","categories":["account","subscription"],"destinations":["supabase"]},
+    {"path":"admin-actions+api.ts","access":"admin","categories":["account","subscription","staff","resource"],"destinations":["supabase"]},
+    {"path":"admin-ai+api.ts","access":"admin","categories":["ai-operations"],"destinations":["supabase"]},
+    {"path":"admin-consumption+api.ts","access":"admin","categories":["account","usage"],"destinations":["supabase"]},
+    {"path":"admin-explorer-move+api.ts","access":"admin","categories":["resource"],"destinations":["supabase"]},
+    {"path":"admin-workspace+api.ts","access":"admin","categories":["account","usage","resource"],"destinations":["supabase"]},
+    {"path":"app-visit+api.ts","access":"authenticated","categories":["coarse-country","session"],"destinations":["supabase"]},
+    {"path":"choose-role+api.ts","access":"authenticated","categories":["account","legal-acceptance"],"destinations":["supabase"]},
+    {"path":"document-export-event+api.ts","access":"authenticated","categories":["usage"],"destinations":["supabase"]},
+    {"path":"generate+api.ts","access":"authenticated-or-guest","categories":["teaching-brief","learner-pedagogical-signals","resource"],"destinations":["supabase","approved-ai-provider"]},
+    {"path":"generation-feedback+api.ts","access":"authenticated","categories":["ai-feedback"],"destinations":["supabase"]},
+    {"path":"google-calendar+api.ts","access":"authenticated","categories":["calendar","account"],"destinations":["supabase","google-calendar"]},
+    {"path":"google-calendar-callback+api.ts","access":"oauth-callback","categories":["calendar-token","account"],"destinations":["supabase","google-calendar"]},
+    {"path":"google-calendar-inbound+api.ts","access":"authenticated","categories":["calendar","student-roster"],"destinations":["supabase","google-calendar"]},
+    {"path":"lesson-plan-cover+api.ts","access":"authenticated","categories":["resource","image"],"destinations":["supabase","approved-ai-provider"]},
+    {"path":"practice-regrade+api.ts","access":"authenticated","categories":["student-practice","assignment"],"destinations":["supabase"]},
+    {"path":"program-topic-videos+api.ts","access":"authenticated","categories":["program","video-metadata"],"destinations":["supabase","youtube"]},
+    {"path":"public-exams+api.ts","access":"public","categories":["public-resource"],"destinations":["supabase"]},
+    {"path":"resource-refine+api.ts","access":"authenticated","categories":["resource","teaching-brief"],"destinations":["supabase","approved-ai-provider"]},
+    {"path":"student-connection+api.ts","access":"authenticated","categories":["student-identity","teacher-identity","connection"],"destinations":["supabase"]},
+    {"path":"student-recommendation-feedback+api.ts","access":"authenticated","categories":["student-pedagogical-signals","recommendation-feedback"],"destinations":["supabase"]},
+    {"path":"student-resource-signals+api.ts","access":"authenticated","categories":["student-pedagogical-signals","resource"],"destinations":["supabase"]},
+    {"path":"teacher-connection-identities+api.ts","access":"authenticated","categories":["student-identity","teacher-identity","connection"],"destinations":["supabase"]},
+    {"path":"teacher-relevance-feedback+api.ts","access":"authenticated","categories":["teacher-feedback","recommendation-feedback"],"destinations":["supabase"]},
+    {"path":"video-availability+api.ts","access":"public","categories":["video-metadata"],"destinations":["youtube"]}
+  ]
+}

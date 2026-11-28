@@ -147,7 +147,10 @@ export async function POST(request: Request) {
   let phase = 'authorization';
   let economicContext: AiEconomicContext | null = null;
   let economicOperationId = '';
+  let supportOperationId = '';
+  let promptSha256 = '';
   const attemptResults: { attemptId: string; result: AttemptResult }[] = [];
+  const generationError = (body: Record<string, unknown>, status: number) => json(supportOperationId ? { ...body, operationId: supportOperationId } : body, status);
   async function finalize(status: 'success' | 'failed', errorKind = '', meta: Record<string, unknown> = {}) {
     if (!economicContext || !economicOperationId) return;
     const operationId = economicOperationId;
@@ -155,7 +158,7 @@ export async function POST(request: Request) {
       try {
         // The RPC is idempotent for a matching completed status. If its first
         // response was lost, this confirms that same operation and its quota.
-        await finishGenerationOperation(economicContext, operationId, status, attemptResults, errorKind, { ...meta, operation_id: operationId });
+        await finishGenerationOperation(economicContext, operationId, status, attemptResults, errorKind, { ...meta, operation_id: operationId, ...(promptSha256 ? { prompt_sha256: promptSha256 } : {}) });
         economicOperationId = '';
         return;
       } catch (error) {
@@ -355,7 +358,7 @@ export async function POST(request: Request) {
     const economicKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
     economicContext = { base: supabaseUrl, serverKey: economicKey, actorUserId: userId || null, source: 'expo' };
     if (guest) {
-      try { economicOperationId = await beginAiOperation(economicContext, `generate_${kind}`, 'text'); }
+      try { economicOperationId = await beginAiOperation(economicContext, `generate_${kind}`, 'text'); supportOperationId = economicOperationId; }
       catch (error) { console.error('AI economic operation start failed', error); return json({ error: 'AI usage could not be recorded.', code: 'usage_unavailable' }, 503); }
     }
     phase = 'provider_generation';
@@ -375,13 +378,14 @@ export async function POST(request: Request) {
           catch (error) {
             console.error('AI usage reservation failed', error);
             await finalize('failed', 'reservation_failed', { prompt_version: 'expo-generate-v1', result: 'reservation_failed', provider_calls: providerCalls });
-            return json({ error: 'AI usage could not be reserved.', code: 'usage_unavailable' }, 503);
+            return generationError({ error: 'AI usage could not be reserved.', code: 'usage_unavailable' }, 503);
           }
           if (!reservation.allowed) {
             await finalize('failed', reservation.reason || 'limit_reached', { prompt_version: 'expo-generate-v1', result: reservation.reason || 'limit_reached', provider_calls: providerCalls });
-            return json({ error: reservation.status === 403 ? 'AI tools are not included in your plan.' : 'Your AI generation limit has been reached.', code: reservation.reason || 'limit_reached' }, reservation.status);
+            return generationError({ error: reservation.status === 403 ? 'AI tools are not included in your plan.' : 'Your AI generation limit has been reached.', code: reservation.reason || 'limit_reached' }, reservation.status);
           }
           economicOperationId = proposedOperationId;
+          supportOperationId = proposedOperationId;
           economicAttemptId = proposedAttemptId;
         } else {
           economicAttemptId = await beginProviderAttempt(economicContext, economicOperationId, attemptNo, provider.provider, provider.model, 'text');
@@ -394,7 +398,13 @@ export async function POST(request: Request) {
         let providerRequestId = '';
         let providerHttpStatus: number | undefined;
         try {
-          const response = await requestAiProvider(provider, programPrompts?.system || sourceSystemPrompt(kind), repair ? `${providerUserPrompt}\n\nThe previous response was ${repair}. Return a complete, valid JSON document matching every required field and answer.` : providerUserPrompt, fetch, body.studentNameForRedaction ? [text(body.studentNameForRedaction, 120)] : []);
+          const systemPrompt = programPrompts?.system || sourceSystemPrompt(kind);
+          const effectiveUserPrompt = repair ? `${providerUserPrompt}\n\nThe previous response was ${repair}. Return a complete, valid JSON document matching every required field and answer.` : providerUserPrompt;
+          // Fingerprint the constructed attempt, including repair instructions, but
+          // never write the prompt or learner context into economic telemetry.
+          const promptBytes = new TextEncoder().encode(JSON.stringify({ system: systemPrompt, user: effectiveUserPrompt, schema }));
+          promptSha256 = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', promptBytes))).map((byte) => byte.toString(16).padStart(2, '0')).join('');
+          const response = await requestAiProvider(provider, systemPrompt, effectiveUserPrompt, fetch, body.studentNameForRedaction ? [text(body.studentNameForRedaction, 120)] : []);
           content = response.content;
           model = response.model;
           providerUsage = response.usage;
@@ -427,7 +437,7 @@ export async function POST(request: Request) {
       await finalize('failed', 'provider_failed', { prompt_version: 'expo-generate-v1', result: 'provider_failed', provider_calls: providerCalls });
       const fallback = fallbackProgram() ?? fallbackPlan();
       await noteFallback(fallback ? 'template' : 'unavailable', 'provider_failed');
-      return fallback ?? json({ error: failure, code: failureCode }, 502);
+      return fallback ?? generationError({ error: failure, code: failureCode }, 502);
     }
     const completedOperationId = economicOperationId;
     phase = 'economic_finalization';
@@ -436,7 +446,7 @@ export async function POST(request: Request) {
   } catch (error) {
     if (phase !== 'economic_finalization') await finalize('failed', 'unexpected_error', { prompt_version: 'expo-generate-v1', result: 'unexpected_error' });
     console.error('Generation route error', phase, error);
-    if (phase === 'economic_finalization') return json({ error: 'The generated resource could not be confirmed. Try again later.', code: 'generation_finalization_unavailable', phase }, 503);
-    return json({ error: 'Generation failed.', code: 'generation_failed', phase }, 500);
+    if (phase === 'economic_finalization') return generationError({ error: 'The generated resource could not be confirmed. Try again later.', code: 'generation_finalization_unavailable', phase }, 503);
+    return generationError({ error: 'Generation failed.', code: 'generation_failed', phase }, 500);
   }
 }

@@ -23,6 +23,24 @@ export type HelpTicket = {
   updated_at: string;
 };
 
+export type SecurityIncidentCase = { ticket_id: string; severity: 'low' | 'medium' | 'high' | 'critical'; phase: 'triage' | 'investigating' | 'contained' | 'resolved'; owner_id: string; first_triaged_at: string; next_review_at: string; resolved_at: string | null; decision: string | null };
+export type SecurityIncidentEvent = { id: number; ticket_id: string; actor_id: string; severity: string; phase: string; note: string; decision: string | null; created_at: string };
+
+export async function securityIncidentCase(ticketId: string): Promise<{ record: SecurityIncidentCase | null; events: SecurityIncidentEvent[] }> {
+  const client = requireSupabase();
+  const [caseResult, eventsResult] = await Promise.all([
+    client.from('classio_security_incident_cases').select('*').eq('ticket_id', ticketId).maybeSingle(),
+    client.from('classio_security_incident_events').select('*').eq('ticket_id', ticketId).order('created_at', { ascending: false }).limit(50),
+  ]);
+  if (caseResult.error || eventsResult.error) throw caseResult.error || eventsResult.error;
+  return { record: caseResult.data as SecurityIncidentCase | null, events: (eventsResult.data || []) as SecurityIncidentEvent[] };
+}
+
+export async function recordSecurityIncident(ticketId: string, severity: SecurityIncidentCase['severity'], phase: SecurityIncidentCase['phase'], note: string, decision: string): Promise<void> {
+  const { error } = await requireSupabase().rpc('classio_record_security_incident', { p_ticket_id: ticketId, p_severity: severity, p_phase: phase, p_note: note.trim(), p_decision: decision.trim() || null });
+  if (error) throw error;
+}
+
 function validImageBytes(bytes: Uint8Array, mime: string): boolean {
   if (mime === 'image/png') return bytes.length >= 8 && [137, 80, 78, 71, 13, 10, 26, 10].every((byte, index) => bytes[index] === byte);
   if (mime === 'image/jpeg') return bytes.length >= 4 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255 && bytes[bytes.length - 2] === 255 && bytes[bytes.length - 1] === 217;

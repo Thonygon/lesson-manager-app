@@ -14,7 +14,7 @@ export class GenerationReuseError extends Error {
   constructor(public readonly matches: GenerationMatch[], message: string) { super(message); this.name = 'GenerationReuseError'; }
 }
 export class GenerationRequestError extends Error {
-  constructor(public readonly status: number, public readonly code: string, public readonly phase: string, message?: string) { super(message || code); this.name = 'GenerationRequestError'; }
+  constructor(public readonly status: number, public readonly code: string, public readonly phase: string, message?: string, public readonly operationId?: string) { super(message || code); this.name = 'GenerationRequestError'; }
 }
 export type GeneratedMaterial = { document: Record<string, unknown>; model: string; generatedAt: string; generationId?: string; fallbackReason?: 'ai_unavailable' };
 
@@ -112,9 +112,9 @@ export async function generateMaterial(input: SmartToolInput, onProgress?: (mess
   const client = requireSupabase(); const { data, error } = await client.auth.getSession(); if (error || !data.session) throw error ?? new Error('Sign in to generate teaching material.');
   const request = async (body: Record<string, unknown>): Promise<GeneratedMaterial> => {
     const response = await fetch('/api/generate', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}` }, body: JSON.stringify({ ...body, studentNameForRedaction, studentIdForEvidence }) });
-    const payload = await response.json().catch(() => ({})) as GeneratedMaterial & { error?: string; code?: string; phase?: string; matches?: GenerationMatch[] };
+    const payload = await response.json().catch(() => ({})) as GeneratedMaterial & { error?: string; code?: string; phase?: string; operationId?: string; matches?: GenerationMatch[] };
     if (response.status === 409 && payload.matches?.length) throw new GenerationReuseError(payload.matches, payload.error || 'Similar resources already exist.');
-    if (!response.ok) throw new GenerationRequestError(response.status, payload.code || (response.status >= 500 ? 'generation_failed' : 'request_failed'), payload.phase || '', payload.error);
+    if (!response.ok) throw new GenerationRequestError(response.status, payload.code || (response.status >= 500 ? 'generation_failed' : 'request_failed'), payload.phase || '', payload.error, payload.operationId);
     return payload;
   };
   if (input.kind !== 'program') return request(input);
@@ -132,8 +132,8 @@ export async function generateProgramUnit(input: SmartToolInput, skeleton: Recor
   const unit = units[unitIndex];
   if (!unit || !Number.isSafeInteger(unitIndex) || unitIndex < 0) throw new Error('Choose a valid program unit.');
   const response = await fetch('/api/generate', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}` }, body: JSON.stringify({ ...input, programPhase: 'unit', programSkeleton: skeleton, programUnitIndex: unitIndex, reuseConfirmed: true, studentNameForRedaction, studentIdForEvidence }) });
-  const payload = await response.json().catch(() => ({})) as GeneratedMaterial & { error?: string; code?: string; phase?: string };
-  if (!response.ok) throw new GenerationRequestError(response.status, payload.code || 'generation_failed', payload.phase || '', payload.error);
+  const payload = await response.json().catch(() => ({})) as GeneratedMaterial & { error?: string; code?: string; phase?: string; operationId?: string };
+  if (!response.ok) throw new GenerationRequestError(response.status, payload.code || 'generation_failed', payload.phase || '', payload.error, payload.operationId);
   const details = payload.document;
   const baseTopics = Array.isArray(unit.topics) ? unit.topics as Record<string, unknown>[] : [];
   const detailTopics = Array.isArray(details.topics) ? details.topics as Record<string, unknown>[] : [];
