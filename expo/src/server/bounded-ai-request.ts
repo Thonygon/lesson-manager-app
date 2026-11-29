@@ -20,8 +20,12 @@ export async function fetchBoundedAiJson(
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), limits.timeoutMs);
   try {
-    // A provider redirect must not forward prompts or credentials to another host.
-    const response = await fetcher(url, { ...init, redirect: 'error', signal: controller.signal });
+    // EAS Hosting's edge runtime does not implement redirect: 'error'. Manual
+    // mode prevents forwarding prompts or credentials; reject any redirect here.
+    const response = await fetcher(url, { ...init, redirect: 'manual', signal: controller.signal });
+    if (response.redirected || response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400)) {
+      throw new Error('AI provider redirected the request.');
+    }
     const requestId = response.headers?.get('x-request-id') || response.headers?.get('x-goog-request-id') || '';
     if (!response.ok) return { ok: false, status: response.status, body: {}, requestId };
     const declaredLength = Number(response.headers?.get('content-length'));
