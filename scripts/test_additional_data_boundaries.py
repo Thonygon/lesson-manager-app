@@ -19,6 +19,7 @@ class BoundaryInventoryTests(unittest.TestCase):
                 "streamlit/helpers/store.py": "sb.storage.from_('private-images')\n",
                 "streamlit/helpers/http.py": "requests.post('https://example.invalid/endpoint')\n",
                 "expo/src/server/http.ts": "fetch('https://example.invalid/endpoint')\n",
+                "expo/src/app/api/generate+api.ts": "fetch(`${base.replace(/\\/$/, '')}/rest/v1/old`, { method: 'POST' })\n",
                 "expo/src/server/rpc.ts": "db.rpc('classio_fixture')\n",
             }
             for name, content in files.items():
@@ -39,6 +40,9 @@ class BoundaryInventoryTests(unittest.TestCase):
             errors = check(root, inventory)
             self.assertTrue(any("Uninventoried expo_server_http" in error for error in errors))
             self.assertTrue(any("Stale expo_server_http" in error for error in errors))
+            route = root / "expo/src/app/api/generate+api.ts"
+            route.write_text("fetch(`${base.replace(/\\/$/, '')}/rest/v1/new`, { method: 'POST' })\n", encoding="utf-8")
+            self.assertTrue(any("/rest/v1/new" in error for error in check(root, inventory)))
 
 
 if __name__ == "__main__":

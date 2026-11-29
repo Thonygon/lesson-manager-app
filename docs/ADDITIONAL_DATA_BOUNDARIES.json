@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "scope_note": "Four technical boundary inventories. They detect new call sites and changes, but do not certify legal bases, RLS, remote redirects, retention, or dynamic URL safety.",
+  "scope_note": "Four technical boundary inventories covering Expo server modules and API routes. They detect new call sites and changes, but do not certify legal bases, RLS, remote redirects, retention, or dynamic URL safety.",
   "scopes": {
     "streamlit_storage": [
       {
@@ -33,8 +33,99 @@
     ],
     "expo_server_http": [
       {
-        "call": "expo/src/server/ai-economic-events.ts|`${context.base.replace(/\\/$/",
+        "call": "expo/src/app/api/generate+api.ts|profileUrl",
+        "count": 1,
+        "destination": "Supabase REST/Auth; endpoint expression requires review",
+        "purpose": "server API route HTTP request",
+        "review_status": "technical call-site inventory; dynamic URL requires manual review"
+      },
+      {
+        "call": "expo/src/app/api/generate+api.ts|query",
+        "count": 1,
+        "destination": "Supabase REST/Auth; endpoint expression requires review",
+        "purpose": "server API route HTTP request",
+        "review_status": "technical call-site inventory; dynamic URL requires manual review"
+      },
+      {
+        "call": "expo/src/app/api/generate+api.ts|url",
         "count": 2,
+        "destination": "Supabase REST/Auth; endpoint expression requires review",
+        "purpose": "server API route HTTP request",
+        "review_status": "technical call-site inventory; dynamic URL requires manual review"
+      },
+      {
+        "call": "expo/src/app/api/lesson-plan-cover+api.ts|`${base}/auth/v1/user`",
+        "count": 1,
+        "destination": "Supabase REST/Auth; endpoint expression requires review",
+        "purpose": "server API route HTTP request",
+        "review_status": "technical call-site inventory; dynamic URL requires manual review"
+      },
+      {
+        "call": "expo/src/app/api/lesson-plan-cover+api.ts|url",
+        "count": 1,
+        "destination": "Supabase REST/Auth; endpoint expression requires review",
+        "purpose": "server API route HTTP request",
+        "review_status": "technical call-site inventory; dynamic URL requires manual review"
+      },
+      {
+        "call": "expo/src/app/api/resource-refine+api.ts|`${base}/auth/v1/user`",
+        "count": 1,
+        "destination": "Supabase REST/Auth; endpoint expression requires review",
+        "purpose": "server API route HTTP request",
+        "review_status": "technical call-site inventory; dynamic URL requires manual review"
+      },
+      {
+        "call": "expo/src/app/api/resource-refine+api.ts|url",
+        "count": 1,
+        "destination": "Supabase REST/Auth; endpoint expression requires review",
+        "purpose": "server API route HTTP request",
+        "review_status": "technical call-site inventory; dynamic URL requires manual review"
+      },
+      {
+        "call": "expo/src/app/api/student-recommendation-feedback+api.ts|`${base.replace(/\\/$/, '')}/auth/v1/user`",
+        "count": 1,
+        "destination": "Supabase REST/Auth; endpoint expression requires review",
+        "purpose": "server API route HTTP request",
+        "review_status": "technical call-site inventory; dynamic URL requires manual review"
+      },
+      {
+        "call": "expo/src/app/api/student-recommendation-feedback+api.ts|`${base}/rest/v1/user_activity_log`",
+        "count": 1,
+        "destination": "Supabase REST/Auth; endpoint expression requires review",
+        "purpose": "server API route HTTP request",
+        "review_status": "technical call-site inventory; dynamic URL requires manual review"
+      },
+      {
+        "call": "expo/src/app/api/student-recommendation-feedback+api.ts|recent",
+        "count": 1,
+        "destination": "Supabase REST/Auth; endpoint expression requires review",
+        "purpose": "server API route HTTP request",
+        "review_status": "technical call-site inventory; dynamic URL requires manual review"
+      },
+      {
+        "call": "expo/src/app/api/student-recommendation-feedback+api.ts|url",
+        "count": 1,
+        "destination": "Supabase REST/Auth; endpoint expression requires review",
+        "purpose": "server API route HTTP request",
+        "review_status": "technical call-site inventory; dynamic URL requires manual review"
+      },
+      {
+        "call": "expo/src/app/api/video-availability+api.ts|url",
+        "count": 1,
+        "destination": "YouTube availability endpoint; URL variable requires review",
+        "purpose": "server API route HTTP request",
+        "review_status": "technical call-site inventory; dynamic URL requires manual review"
+      },
+      {
+        "call": "expo/src/server/ai-economic-events.ts|`${context.base.replace(/\\/$/, '')}/rest/v1/rpc/classio_begin_smart_tool_attempt`",
+        "count": 1,
+        "destination": "Supabase project origin or variable; inspect caller",
+        "purpose": "server HTTP request",
+        "review_status": "technical call-site inventory; dynamic URL requires manual review"
+      },
+      {
+        "call": "expo/src/server/ai-economic-events.ts|`${context.base.replace(/\\/$/, '')}/rest/v1/rpc/classio_finish_ai_generation`",
+        "count": 1,
         "destination": "Supabase project origin or variable; inspect caller",
         "purpose": "server HTTP request",
         "review_status": "technical call-site inventory; dynamic URL requires manual review"
@@ -47,7 +138,7 @@
         "review_status": "technical call-site inventory; dynamic URL requires manual review"
       },
       {
-        "call": "expo/src/server/ai-generation-usage.ts|`${context.base.replace(/\\/$/",
+        "call": "expo/src/server/ai-generation-usage.ts|`${context.base.replace(/\\/$/, '')}/rest/v1/rpc/classio_reserve_ai_generation`",
         "count": 1,
         "destination": "Supabase project origin or variable; inspect caller",
         "purpose": "server HTTP request",
@@ -89,7 +180,7 @@
         "review_status": "technical call-site inventory; dynamic URL requires manual review"
       },
       {
-        "call": "expo/src/server/guest-generation-quota.ts|`${config.base.replace(/\\/$/",
+        "call": "expo/src/server/guest-generation-quota.ts|`${config.base.replace(/\\/$/, '')}/rest/v1/rpc/classio_reserve_guest_generation`",
         "count": 1,
         "destination": "Supabase project origin or variable; inspect caller",
         "purpose": "server HTTP request",
