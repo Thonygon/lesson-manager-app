@@ -1,0 +1,51 @@
+name: Application diagnostic alert
+
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Check recent application errors
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python3 scripts/check_app_diagnostic_alert.py
+
+  notify:
+    needs: check
+    if: always()
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ALERT_TITLE: Application diagnostic alert
+    steps:
+      - name: Open one issue for the error burst or unavailable monitor
+        if: needs.check.result == 'failure'
+        run: |
+          issue="$(gh issue list --state open --search 'Application diagnostic alert in:title' --limit 100 --json number,title --jq '.[] | select(.title == "Application diagnostic alert") | .number' | head -n 1)"
+          if [ -z "$issue" ]; then
+            gh issue create --title "$ALERT_TITLE" --body "The application diagnostics check found at least three distinct open errors within 15 minutes, or the check could not read diagnostics. Inspect run: https://github.com/$GH_REPO/actions/runs/$GITHUB_RUN_ID . No event contents or user data are copied into this issue."
+          fi
+      - name: Close issue after recovery
+        if: needs.check.result == 'success'
+        run: |
+          issue="$(gh issue list --state open --search 'Application diagnostic alert in:title' --limit 100 --json number,title --jq '.[] | select(.title == "Application diagnostic alert") | .number' | head -n 1)"
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" --body "Application diagnostics below threshold in run: https://github.com/$GH_REPO/actions/runs/$GITHUB_RUN_ID ."
+            gh issue close "$issue"
+          fi

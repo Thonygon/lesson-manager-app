@@ -1,5 +1,14 @@
 export type AiRequestLimits = { timeoutMs: number; maxResponseBytes: number };
 
+const APPROVED_AI_HOSTS = new Set(['openrouter.ai', 'generativelanguage.googleapis.com', 'api.openai.com']);
+
+export function approvedAiDestination(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.username && !url.password && !url.port && APPROVED_AI_HOSTS.has(url.hostname);
+  } catch { return false; }
+}
+
 /** Bound both elapsed time and bytes read, including streamed responses without Content-Length. */
 export async function fetchBoundedAiJson(
   url: string,
@@ -7,10 +16,12 @@ export async function fetchBoundedAiJson(
   limits: AiRequestLimits,
   fetcher: typeof fetch = fetch,
 ): Promise<{ ok: boolean; status: number; body: Record<string, unknown>; requestId: string }> {
+  if (!approvedAiDestination(url)) throw new Error('AI provider destination is not approved.');
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), limits.timeoutMs);
   try {
-    const response = await fetcher(url, { ...init, signal: controller.signal });
+    // A provider redirect must not forward prompts or credentials to another host.
+    const response = await fetcher(url, { ...init, redirect: 'error', signal: controller.signal });
     const requestId = response.headers?.get('x-request-id') || response.headers?.get('x-goog-request-id') || '';
     if (!response.ok) return { ok: false, status: response.status, body: {}, requestId };
     const declaredLength = Number(response.headers?.get('content-length'));

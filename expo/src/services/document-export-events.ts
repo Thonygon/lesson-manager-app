@@ -5,7 +5,10 @@ export type ExportVariant = 'full' | 'student' | 'teacher' | 'answers';
 
 async function sendExportEvent(token: string, payload: Record<string, unknown>): Promise<void> {
   const response = await fetch('/api/document-export-event', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-  if (!response.ok) throw new Error('Document export could not be recorded. Try again.');
+  if (!response.ok) {
+    const result = await response.json().catch(() => null) as { error?: string } | null;
+    throw new Error(result?.error || 'Document export could not be recorded. Try again.');
+  }
 }
 
 /** Records signed-in file preparation and browser handoff, never a completed download. */

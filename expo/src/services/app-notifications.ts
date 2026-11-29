@@ -31,18 +31,24 @@ async function helpReportUpdates(userId: string): Promise<AppNotification[]> {
 
 async function incomingHelpReports(): Promise<AppNotification[]> {
   const table = requireSupabase().from('classio_help_tickets');
-  const [result, sensitive] = await Promise.all([
+  const [result, sensitive, overdueCases] = await Promise.all([
     table.select('id,ticket_number,title,kind,status,created_at').in('status', ['open', 'triaged', 'in_progress']).order('created_at', { ascending: false }).limit(50),
     requireSupabase().from('classio_help_tickets').select('id,ticket_number,title,kind,status,created_at').in('status', ['open', 'triaged', 'in_progress']).in('kind', ['privacy_rights', 'security_incident']).order('created_at', { ascending: false }).limit(50),
+    requireSupabase().from('classio_security_incident_cases').select('ticket_id,next_review_at,severity').is('resolved_at', null).lte('next_review_at', new Date().toISOString()).order('next_review_at', { ascending: true }).limit(50),
   ]);
   if (result.error || sensitive.error) return [];
   const rows = [...((sensitive.data || []) as Row[]), ...((result.data || []) as Row[])];
   const unique = [...new Map(rows.map((row) => [value(row.id), row])).values()];
-  return unique.map((row) => ({
+  const notifications: AppNotification[] = unique.map((row) => ({
     key: `help:incoming:${value(row.id)}`, icon: '🛟', titleKey: 'help.developer.alert',
     detail: `#${value(row.ticket_number)} · ${value(row.title)}`,
     href: { pathname: '/developer-workspace', params: { tab: 'support', ticket: value(row.id) } },
   }));
+  if (!overdueCases.error) notifications.unshift(...((overdueCases.data || []) as Row[]).map((row) => ({
+    key: `help:incident-review:${value(row.ticket_id)}:${value(row.next_review_at)}`, icon: '⚠️', titleKey: 'help.incident.reviewDue',
+    detail: value(row.severity), href: { pathname: '/developer-workspace', params: { tab: 'support', ticket: value(row.ticket_id) } } as Href,
+  })));
+  return notifications;
 }
 
 export async function loadAppNotifications(userId: string, role: string, canHandleHelp = false): Promise<AppNotification[]> {

@@ -3,10 +3,50 @@ import { Linking, StyleSheet, Text, View } from 'react-native';
 
 import { ActionFeedback, Button, Field, Panel, SelectField } from '@/components/ui';
 import { useAppPreferences } from '@/providers/app-preferences';
-import { helpScreenshotUrl, staffHelpTicket, updateHelpTicket, type HelpStatus, type HelpTicket } from '@/services/help-center';
+import { helpScreenshotUrl, recordSecurityIncident, securityIncidentCase, staffHelpTicket, updateHelpTicket, type HelpStatus, type HelpTicket, type SecurityIncidentCase, type SecurityIncidentEvent } from '@/services/help-center';
 import { colors } from '@/theme';
 
 const STATUSES: HelpStatus[] = ['open', 'triaged', 'in_progress', 'resolved', 'closed'];
+
+function IncidentCasework({ ticketId }: { ticketId: string }) {
+  const { t } = useAppPreferences();
+  const [record, setRecord] = useState<SecurityIncidentCase | null>(null);
+  const [events, setEvents] = useState<SecurityIncidentEvent[]>([]);
+  const [severity, setSeverity] = useState<SecurityIncidentCase['severity']>('medium');
+  const [phase, setPhase] = useState<SecurityIncidentCase['phase']>('triage');
+  const [note, setNote] = useState('');
+  const [decision, setDecision] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const load = async () => {
+    const result = await securityIncidentCase(ticketId);
+    setRecord(result.record); setEvents(result.events);
+    setSeverity(result.record?.severity || 'medium'); setPhase(result.record?.phase || 'triage'); setDecision(result.record?.decision || '');
+  };
+  useEffect(() => { let active = true; void securityIncidentCase(ticketId).then((result) => {
+    if (!active) return;
+    setRecord(result.record); setEvents(result.events); setSeverity(result.record?.severity || 'medium'); setPhase(result.record?.phase || 'triage'); setDecision(result.record?.decision || ''); setError('');
+  }).catch(() => { if (active) setError(t('help.incident.loadFailed')); }); return () => { active = false; }; }, [ticketId, t]);
+  const saveCase = async () => {
+    if (busy) return;
+    setBusy(true); setError('');
+    try { await recordSecurityIncident(ticketId, severity, phase, note, decision); await load(); setNote(''); }
+    catch { setError(t('help.incident.saveFailed')); }
+    finally { setBusy(false); }
+  };
+  return <View style={styles.detail}>
+    <Text style={styles.heading}>{t('help.incident.title')}</Text>
+    <Text style={styles.body}>{t('help.incident.privateNote')}</Text>
+    {record ? <Text style={styles.meta}>{t('help.incident.owner')}: {record.owner_id} · {t('help.incident.nextReview')}: {new Date(record.next_review_at).toLocaleString()}</Text> : null}
+    <SelectField label={t('help.incident.severity')} value={severity} onChange={(value) => setSeverity(value as SecurityIncidentCase['severity'])} options={(['low', 'medium', 'high', 'critical'] as const).map((value) => ({ value, label: t(`help.incident.${value}`) }))} />
+    <SelectField label={t('help.incident.phase')} value={phase} onChange={(value) => setPhase(value as SecurityIncidentCase['phase'])} options={(['triage', 'investigating', 'contained', 'resolved'] as const).map((value) => ({ value, label: t(`help.incident.${value}`) }))} />
+    <Text style={styles.label}>{t('help.incident.note')}</Text><Field accessibilityLabel={t('help.incident.note')} multiline maxLength={1000} value={note} onChangeText={setNote} style={styles.response} />
+    <Text style={styles.label}>{t('help.incident.decision')}</Text><Field accessibilityLabel={t('help.incident.decision')} multiline maxLength={1000} value={decision} onChangeText={setDecision} style={styles.response} />
+    <Button disabled={busy || note.trim().length < 10 || (phase === 'resolved' && decision.trim().length < 10)} onPress={() => void saveCase()}>{busy ? t('common.saving') : t('help.incident.record')}</Button>
+    {error ? <Text style={styles.error}>{error}</Text> : null}
+    {events.map((event) => <Text key={event.id} style={styles.meta}>{new Date(event.created_at).toLocaleString()} · {t(`help.incident.${event.phase}`)} · {t(`help.incident.${event.severity}`)}: {event.note}</Text>)}
+  </View>;
+}
 
 export function DeveloperHelpTickets({ tickets, initialId, onRefresh }: { tickets: HelpTicket[]; initialId?: string; onRefresh: () => Promise<void> }) {
   const { t } = useAppPreferences();
@@ -62,6 +102,7 @@ export function DeveloperHelpTickets({ tickets, initialId, onRefresh }: { ticket
       <Text style={styles.label}>{t('help.developer.response')}</Text>
       <Field accessibilityLabel={t('help.developer.response')} multiline numberOfLines={5} maxLength={2000} value={response} onChangeText={setResponse} style={styles.response} />
       <Button disabled={busy} onPress={() => void save()}>{busy ? t('common.saving') : t('common.save')}</Button>
+      {selected.kind === 'security_incident' ? <IncidentCasework key={selected.id} ticketId={selected.id} /> : null}
     </View> : null}
     <ActionFeedback message={message} tone={tone} onDismiss={(shown) => setMessage((current) => current === shown ? '' : current)} />
   </Panel>;
@@ -70,5 +111,5 @@ export function DeveloperHelpTickets({ tickets, initialId, onRefresh }: { ticket
 const styles = StyleSheet.create({
   panel: { gap: 14 }, detail: { gap: 12, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 15 },
   heading: { color: colors.ink, fontSize: 18, fontWeight: '900' }, body: { color: colors.muted, fontSize: 14, lineHeight: 21 },
-  meta: { color: colors.subtle, fontSize: 12 }, label: { color: colors.ink, fontWeight: '700' }, response: { minHeight: 100, textAlignVertical: 'top' },
+  meta: { color: colors.subtle, fontSize: 12 }, label: { color: colors.ink, fontWeight: '700' }, response: { minHeight: 100, textAlignVertical: 'top' }, error: { color: colors.danger, fontSize: 13 },
 });

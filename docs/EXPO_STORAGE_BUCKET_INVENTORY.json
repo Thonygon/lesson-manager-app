@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "scope": "Supabase Storage calls made by Expo client services; bucket policy and retention require separate live verification",
+  "buckets": [
+    {"name":"classio-oral-audio","visibility":"private","data":"student voice recording","subject":"student","retention":"30-day oral-audio workflow"},
+    {"name":"classio-help-screenshots","visibility":"private","data":"support screenshot","subject":"reporter and persons visible in image","retention":"account-rights and support policy review"},
+    {"name":"branding","visibility":"public","data":"teacher branding image","subject":"teacher","retention":"until replaced or account-rights review"},
+    {"name":"avatars","visibility":"public","data":"account avatar","subject":"account holder","retention":"until replaced or account-rights review"}
+  ]
+}

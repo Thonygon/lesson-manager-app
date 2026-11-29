@@ -39,15 +39,15 @@ async function main() {
   const routeCompiled = ts.transpileModule(routeSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const route = { exports: {} };
   const databaseWrites = [];
+  let quotaResult = { allowed: true };
   new Function('module', 'exports', 'require', routeCompiled)(route, route.exports, (name) => {
     if (name !== '@supabase/supabase-js') throw new Error(`Unexpected import: ${name}`);
     return { createClient: (_url, key) => key === 'anon-key'
       ? { auth: { getUser: async () => ({ data: { user: { id: '00000000-0000-4000-8000-000000000001' } }, error: null }) } }
-      : { from: (table) => ({
-        insert: async (payload) => { databaseWrites.push({ table, action: 'insert', payload }); return { error: null }; },
+      : { rpc: async (name, payload) => { databaseWrites.push({ name, action: 'rpc', payload }); return { data: quotaResult, error: null }; }, from: (table) => ({
         update: (payload) => {
           const filters = [];
-          return { eq(column, value) { filters.push([column, value]); return this; }, async select() { databaseWrites.push({ table, action: 'update', payload, filters }); return { data: [{ event_id: 'ok' }], error: null }; } };
+          return { eq(column, value) { filters.push([column, value]); return this; }, gte(column, value) { filters.push([column, value]); return this; }, async select() { databaseWrites.push({ table, action: 'update', payload, filters }); return { data: [{ event_id: 'ok' }], error: null }; } };
         },
       }) } };
   });
@@ -60,10 +60,14 @@ async function main() {
     assert.equal((await route.exports.POST(request({ action: 'start', eventId, format: 'pdf', documentKind: 'student_history', variant: 'full', filename: 'private.pdf' }))).status, 201);
     assert.equal((await route.exports.POST(request({ action: 'finish', eventId, status: 'handoff_requested' }))).status, 200);
     assert.equal(databaseWrites.length, 2);
-    assert.equal(databaseWrites[0].payload.actor_user_id, '00000000-0000-4000-8000-000000000001');
+    assert.equal(databaseWrites[0].name, 'classio_begin_document_export');
+    assert.equal(databaseWrites[0].payload.p_user_id, '00000000-0000-4000-8000-000000000001');
     assert.equal(databaseWrites[0].payload.filename, undefined);
-    assert.deepEqual(databaseWrites[1].filters.slice(1), [['actor_user_id', '00000000-0000-4000-8000-000000000001'], ['source', 'expo'], ['status', 'started']]);
+    assert.deepEqual(databaseWrites[1].filters.slice(1, 4), [['actor_user_id', '00000000-0000-4000-8000-000000000001'], ['source', 'expo'], ['status', 'started']]);
+    assert.equal(databaseWrites[1].filters[4][0], 'started_at');
     assert.equal((await route.exports.POST(request({ action: 'start', eventId: '00000000-0000-4000-8000-000000000003', format: 'docx', documentKind: 'oral_presentation', variant: 'student' }))).status, 201);
+    quotaResult = { allowed: false, status: 429, reason: 'limit_reached', used: 3, limit: 3 };
+    assert.equal((await route.exports.POST(request({ action: 'start', eventId: '00000000-0000-4000-8000-000000000004', format: 'pdf', documentKind: 'worksheet', variant: 'student' }))).status, 429);
   } finally {
     [process.env.SUPABASE_URL, process.env.SUPABASE_ANON_KEY, process.env.SUPABASE_SECRET_KEY] = oldEnv;
   }
