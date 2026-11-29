@@ -1,0 +1,538 @@
+{
+  "version": 1,
+  "scope_note": "Four technical boundary inventories. They detect new call sites and changes, but do not certify legal bases, RLS, remote redirects, retention, or dynamic URL safety.",
+  "scopes": {
+    "streamlit_storage": [
+      {
+        "call": "streamlit/helpers/branding.py|BRANDING_BUCKET",
+        "count": 6,
+        "destination": "Supabase Storage: branding",
+        "purpose": "teacher branding image",
+        "subject": "teacher",
+        "retention": "until replaced; legal retention review",
+        "review_status": "technical inventory; verify policy and retention"
+      },
+      {
+        "call": "streamlit/helpers/goals.py|\"avatars\"",
+        "count": 2,
+        "destination": "Supabase Storage: avatars",
+        "purpose": "account avatar",
+        "subject": "account holder",
+        "retention": "until replaced; legal retention review",
+        "review_status": "technical inventory; verify policy and retention"
+      },
+      {
+        "call": "streamlit/services/ml_experiment_service.py|RUNTIME_BUNDLE_BUCKET",
+        "count": 3,
+        "destination": "Supabase Storage: ml-runtime-artifacts",
+        "purpose": "model bundle and manifest",
+        "subject": "approved ML staff",
+        "retention": "operator-controlled; legal retention review",
+        "review_status": "technical inventory; verify policy and retention"
+      }
+    ],
+    "expo_server_http": [
+      {
+        "call": "expo/src/server/ai-economic-events.ts|`${context.base.replace(/\\/$/",
+        "count": 2,
+        "destination": "Supabase project origin or variable; inspect caller",
+        "purpose": "server HTTP request",
+        "review_status": "technical call-site inventory; dynamic URL requires manual review"
+      },
+      {
+        "call": "expo/src/server/ai-economic-events.ts|url",
+        "count": 1,
+        "destination": "Supabase project origin or variable; inspect caller",
+        "purpose": "server HTTP request",
+        "review_status": "technical call-site inventory; dynamic URL requires manual review"
+      },
+      {
+        "call": "expo/src/server/ai-generation-usage.ts|`${context.base.replace(/\\/$/",
+        "count": 1,
+        "destination": "Supabase project origin or variable; inspect caller",
+        "purpose": "server HTTP request",
+        "review_status": "technical call-site inventory; dynamic URL requires manual review"
+      },
+      {
+        "call": "expo/src/server/ai-generation-usage.ts|url",
+        "count": 3,
+        "destination": "Supabase project origin or variable; inspect caller",
+        "purpose": "server HTTP request",
+        "review_status": "technical call-site inventory; dynamic URL requires manual review"
+      },
+      {
+        "call": "expo/src/server/generation-reuse.ts|url",
+        "count": 1,
+        "destination": "Supabase project origin or variable; inspect caller",
+        "purpose": "server HTTP request",
+        "review_status": "technical call-site inventory; dynamic URL requires manual review"
+      },
+      {
+        "call": "expo/src/server/google-calendar-inbound.ts|`${googleBase}${path}`",
+        "count": 1,
+        "destination": "Google Calendar/OAuth",
+        "purpose": "server HTTP request",
+        "review_status": "technical call-site inventory; dynamic URL requires manual review"
+      },
+      {
+        "call": "expo/src/server/google-calendar.ts|'https://oauth2.googleapis.com/token'",
+        "count": 1,
+        "destination": "Google Calendar/OAuth",
+        "purpose": "server HTTP request",
+        "review_status": "technical call-site inventory; dynamic URL requires manual review"
+      },
+      {
+        "call": "expo/src/server/google-calendar.ts|`https://www.googleapis.com/calendar/v3/calendars/primary/events${path}`",
+        "count": 1,
+        "destination": "Google Calendar/OAuth",
+        "purpose": "server HTTP request",
+        "review_status": "technical call-site inventory; dynamic URL requires manual review"
+      },
+      {
+        "call": "expo/src/server/guest-generation-quota.ts|`${config.base.replace(/\\/$/",
+        "count": 1,
+        "destination": "Supabase project origin or variable; inspect caller",
+        "purpose": "server HTTP request",
+        "review_status": "technical call-site inventory; dynamic URL requires manual review"
+      },
+      {
+        "call": "expo/src/server/quality-feedback-api.ts|`${base}/auth/v1/user`",
+        "count": 1,
+        "destination": "Supabase project origin or variable; inspect caller",
+        "purpose": "server HTTP request",
+        "review_status": "technical call-site inventory; dynamic URL requires manual review"
+      },
+      {
+        "call": "expo/src/server/quality-feedback-api.ts|`${base}/rest/v1/${table}`",
+        "count": 1,
+        "destination": "Supabase project origin or variable; inspect caller",
+        "purpose": "server HTTP request",
+        "review_status": "technical call-site inventory; dynamic URL requires manual review"
+      },
+      {
+        "call": "expo/src/server/quality-feedback-api.ts|url",
+        "count": 2,
+        "destination": "Supabase project origin or variable; inspect caller",
+        "purpose": "server HTTP request",
+        "review_status": "technical call-site inventory; dynamic URL requires manual review"
+      }
+    ],
+    "streamlit_http": [
+      {
+        "call": "streamlit/download_fonts.py|req",
+        "count": 2,
+        "destination": "dynamic URL; inspect caller",
+        "purpose": "prototype HTTP request",
+        "review_status": "technical call-site inventory; dynamic URL requires manual review"
+      },
+      {
+        "call": "streamlit/helpers/branding.py|req",
+        "count": 3,
+        "destination": "dynamic URL; inspect caller",
+        "purpose": "prototype HTTP request",
+        "review_status": "technical call-site inventory; dynamic URL requires manual review"
+      },
+      {
+        "call": "streamlit/helpers/currency.py|req",
+        "count": 2,
+        "destination": "dynamic URL; inspect caller",
+        "purpose": "prototype HTTP request",
+        "review_status": "technical call-site inventory; dynamic URL requires manual review"
+      },
+      {
+        "call": "streamlit/helpers/cv_storage.py|req",
+        "count": 1,
+        "destination": "dynamic URL; inspect caller",
+        "purpose": "prototype HTTP request",
+        "review_status": "technical call-site inventory; dynamic URL requires manual review"
+      },
+      {
+        "call": "streamlit/helpers/docx_generator.py|req",
+        "count": 1,
+        "destination": "dynamic URL; inspect caller",
+        "purpose": "prototype HTTP request",
+        "review_status": "technical call-site inventory; dynamic URL requires manual review"
+      },
+      {
+        "call": "streamlit/helpers/google_calendar.py|\"https://oauth2.googleapis.com/token\"",
+        "count": 1,
+        "destination": "Google OAuth",
+        "purpose": "prototype HTTP request",
+        "review_status": "technical call-site inventory; dynamic URL requires manual review"
+      },
+      {
+        "call": "streamlit/helpers/planner_storage.py|_req",
+        "count": 1,
+        "destination": "dynamic URL; inspect caller",
+        "purpose": "prototype HTTP request",
+        "review_status": "technical call-site inventory; dynamic URL requires manual review"
+      },
+      {
+        "call": "streamlit/helpers/visual_support.py|req",
+        "count": 1,
+        "destination": "dynamic URL; inspect caller",
+        "purpose": "prototype HTTP request",
+        "review_status": "technical call-site inventory; dynamic URL requires manual review"
+      },
+      {
+        "call": "streamlit/helpers/visual_support.py|url",
+        "count": 2,
+        "destination": "dynamic URL; inspect caller",
+        "purpose": "prototype HTTP request",
+        "review_status": "technical call-site inventory; dynamic URL requires manual review"
+      }
+    ],
+    "cross_surface_rpc": [
+      {
+        "call": "expo/src/app/(app)/students.tsx|'record_application_diagnostic'",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/app/api/admin-access+api.ts|'classio_admin_set_access'",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/app/api/admin-actions+api.ts|'classio_admin_account_control'",
+        "count": 2,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/app/api/admin-actions+api.ts|'classio_admin_change_staff'",
+        "count": 2,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/app/api/admin-consumption+api.ts|'classio_admin_account_usage_detail'",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/app/api/admin-consumption+api.ts|'classio_admin_consumption_summary'",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/app/api/admin-consumption+api.ts|'classio_admin_search_accounts'",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/app/api/admin-workspace+api.ts|'classio_admin_global_account_metrics'",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/app/api/app-visit+api.ts|'classio_record_app_visit'",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/app/api/document-export-event+api.ts|'classio_begin_document_export'",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/app/api/practice-regrade+api.ts|'classio_apply_practice_regrade'",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/components/admin-transparency.tsx|'classio_review_model_card'",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/services/classio-data.ts|'classio_edit_schedule'",
+        "count": 2,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/services/classio-data.ts|'classio_mutate_teacher_ledger'",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/services/classio-data.ts|'classio_recalculate_teacher_packages'",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/services/classio-data.ts|'classio_rename_student_everywhere'",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/services/classio-data.ts|'classio_request_teacher_revision'",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/services/classio-data.ts|'classio_submit_teacher_review'",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/services/classio-data.ts|'classio_teacher_review_detail'",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/services/help-center.ts|'classio_record_security_incident'",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/services/legal-acceptance.ts|'classio_accept_legal_documents'",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/services/oral-presentations.ts|'classio_begin_oral_submission'",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/services/oral-presentations.ts|'classio_retry_oral_assignment'",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/services/oral-presentations.ts|'classio_review_oral_submission'",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/services/oral-presentations.ts|'classio_submit_oral_recording'",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/services/privileged-workspaces.ts|'classio_report_ai_supervision_case'",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/services/privileged-workspaces.ts|'classio_review_ai_runtime'",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/services/privileged-workspaces.ts|'classio_update_ai_supervision_case'",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/services/resource-library.ts|'classio_save_generated_cover'",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/services/resource-library.ts|'classio_save_learning_program_unit'",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/services/resource-library.ts|'classio_save_public_resource'",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/services/smart-tools.ts|'classio_record_unsaved_generation_decision'",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/services/smart-tools.ts|'classio_sync_generated_program_unit'",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/services/student-practice.ts|'classio_complete_student_practice'",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/services/student-practice.ts|'classio_record_student_video_watch'",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/services/student-practice.ts|'classio_request_teacher_revision'",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/services/teacher-public-profile.ts|'classio_community_teacher_contacts'",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/services/teacher-public-profile.ts|'classio_resolve_teacher_public_id'",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/services/teacher-public-profile.ts|'classio_save_teacher_public_profile'",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/services/teacher-students.ts|'classio_request_teacher_revision'",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "expo/src/services/teacher-students.ts|'classio_transfer_teacher_student_roster_link'",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "streamlit/core/database.py|\"classio_mutate_teacher_ledger\"",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "streamlit/core/database.py|\"classio_recalculate_teacher_packages\"",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "streamlit/helpers/ai_runtime_approval.py|\"classio_is_ai_runtime_approved\"",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "streamlit/helpers/recommendation_memory.py|\"classio_recommendation_event_summary\"",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "streamlit/helpers/schedule.py|_SCHEDULE_VERSION_RPC",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "streamlit/helpers/teacher_student_integration.py|\"classio_submit_teacher_review_oidc\"",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "streamlit/services/operational_diagnostics_service.py|DIAGNOSTICS_RPC",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "streamlit/services/operational_diagnostics_service.py|DIAGNOSTICS_STATUS_RPC",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      },
+      {
+        "call": "streamlit/services/permissions_service.py|\"classio_reserve_ai_generation\"",
+        "count": 1,
+        "destination": "Supabase Data API RPC",
+        "purpose": "database function call",
+        "review_status": "technical call-site inventory; permissions require live verification"
+      }
+    ]
+  }
+}
