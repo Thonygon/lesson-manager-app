@@ -138,6 +138,7 @@
     {"name": "google_calendar_inbound.sql", "sha256": "68317991d3c39a2917f79c6832daca76e8000106f38d4766cebb0f7e0426bd85"},
     {"name": "google_calendar_hidden_events.sql", "sha256": "972bca24e7f88e10997597cc853dee364e8ad54b636dd717d84a8daf758a0ad9"},
     {"name": "document_export_quota.sql", "sha256": "d2b851d7f8568d1ce1f092f888ffca618f5887dbab474818f2c650211e7e6ba6"},
-    {"name": "security_incident_casework.sql", "sha256": "0644e13134dd3a60dd7b9bf284153640a100e0a55a12578f5a468fef92dbc100"}
+    {"name": "security_incident_casework.sql", "sha256": "0644e13134dd3a60dd7b9bf284153640a100e0a55a12578f5a468fef92dbc100"},
+    {"name": "backfill_word_export_plan_defaults.sql", "sha256": "fe4f24bb541a94bdb682e8f384aa82054cd89ebfab88272556cf4a77fef0628d"}
   ]
 }

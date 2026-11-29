@@ -51,17 +51,17 @@ create table if not exists plans (
 insert into plans (id, name, price, billing_interval, features_json, limits_json, active)
 values
     ('free', 'Free', 0, 'month',
-     '{"ai_tools": true, "pdf_export": true, "premium_tools": false, "school_admin": false}',
-     '{"ai_generations": 10, "pdf_exports": 3, "students_count": 5, "classes_count": 20}', true),
+     '{"ai_tools": true, "pdf_export": true, "word_export": true, "premium_tools": false, "school_admin": false}',
+     '{"ai_generations": 10, "pdf_exports": 3, "word_exports": 3, "students_count": 5, "classes_count": 20}', true),
     ('teacher_pro', 'Teacher Pro', 1900, 'month',
-     '{"ai_tools": true, "pdf_export": true, "premium_tools": true, "school_admin": false}',
-     '{"ai_generations": 250, "pdf_exports": 100, "students_count": 75, "classes_count": 500}', true),
+     '{"ai_tools": true, "pdf_export": true, "word_export": true, "premium_tools": true, "school_admin": false}',
+     '{"ai_generations": 250, "pdf_exports": 100, "word_exports": 100, "students_count": 75, "classes_count": 500}', true),
     ('school', 'School Plan', null, 'month',
-     '{"ai_tools": true, "pdf_export": true, "premium_tools": true, "school_admin": true}',
-     '{"ai_generations": 2000, "pdf_exports": 1000, "students_count": 1000, "classes_count": 10000}', true),
+     '{"ai_tools": true, "pdf_export": true, "word_export": true, "premium_tools": true, "school_admin": true}',
+     '{"ai_generations": 2000, "pdf_exports": 1000, "word_exports": 1000, "students_count": 1000, "classes_count": 10000}', true),
     ('beta_lifetime', 'Beta / Lifetime', 0, 'lifetime',
-     '{"ai_tools": true, "pdf_export": true, "premium_tools": true, "school_admin": false}',
-     '{"ai_generations": 1000, "pdf_exports": 500, "students_count": 500, "classes_count": 5000}', true)
+     '{"ai_tools": true, "pdf_export": true, "word_export": true, "premium_tools": true, "school_admin": false}',
+     '{"ai_generations": 1000, "pdf_exports": 500, "word_exports": 500, "students_count": 500, "classes_count": 5000}', true)
 on conflict (id) do update set
     name = excluded.name,
     price = excluded.price,
