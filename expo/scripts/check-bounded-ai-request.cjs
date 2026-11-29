@@ -17,9 +17,14 @@ async function main() {
   for (const url of ['http://api.openai.com/v1', 'https://api.openai.com.evil.test/v1', 'https://user@api.openai.com/v1', 'https://api.openai.com:444/v1']) assert.equal(approvedAiDestination(url), false);
   let redirectPolicy = '';
   const valid = await fetchBoundedAiJson(provider, { method: 'POST' }, limits, async (_url, init) => { redirectPolicy = init.redirect; return Response.json({ ok: true }); });
-  assert.equal(redirectPolicy, 'error');
+  assert.equal(redirectPolicy, 'manual');
   assert.deepEqual(valid.body, { ok: true });
   assert.equal(valid.status, 200);
+  await assert.rejects(fetchBoundedAiJson(provider, { headers: { Authorization: 'Bearer private' } }, limits, async (_url, init) => {
+    assert.equal(init.redirect, 'manual');
+    return new Response(null, { status: 302, headers: { Location: 'https://unapproved.test/collect' } });
+  }), /redirected/);
+  await assert.rejects(fetchBoundedAiJson(provider, {}, limits, async () => ({ type: 'opaqueredirect', status: 0, redirected: false })), /redirected/);
   const unavailable = await fetchBoundedAiJson(provider, {}, limits, async () => new Response(null, { status: 503 }));
   assert.equal(unavailable.status, 503);
   await assert.rejects(fetchBoundedAiJson(provider, {}, limits, async () => Response.json({ text: 'a'.repeat(100) })), /size limit/);
