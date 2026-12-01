@@ -5,6 +5,11 @@ const googleScope = 'https://www.googleapis.com/auth/calendar.events https://www
 const appUrl = 'https://app.masterclassio.com';
 type Tokens = { token?: string; refresh_token?: string; expires_at?: number };
 type FreezeRow = { student: string | null; start_date: string | null; end_date: string | null };
+type GoogleLessonEvent = {
+  id?: string;
+  status?: string;
+  extendedProperties?: { private?: { classio_owner?: string; classio_hash?: string } };
+};
 
 function config() {
   const clientId = process.env.GOOGLE_CAL_CLIENT_ID || '';
@@ -123,6 +128,8 @@ async function googleRequest(token: string, method: string, path: string, body?:
   return fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events${path}`, { method, headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(15000) });
 }
 
+function eventMissing(response: Response) { return response.status === 404 || response.status === 410; }
+
 export async function syncGoogleCalendar(uid: string) {
   const token = await accessToken(uid); const db = serverClient();
   const [schedules, overrides, freezes, students] = await Promise.all([
@@ -138,20 +145,50 @@ export async function syncGoogleCalendar(uid: string) {
     const query = new URLSearchParams({ privateExtendedProperty: `classio_owner=${uid}`, maxResults: '250', ...(pageToken ? { pageToken } : {}) });
     const response = await googleRequest(token, 'GET', `?${query}`);
     if (!response.ok) throw new Error(`Google Calendar returned ${response.status} while checking synced lessons.`);
-    const result = await response.json() as { items?: { id?: string; extendedProperties?: { private?: { classio_hash?: string } } }[]; nextPageToken?: string };
-    for (const item of result.items || []) if (item.id) existing.set(item.id, item.extendedProperties?.private?.classio_hash || '');
+    const result = await response.json() as { items?: GoogleLessonEvent[]; nextPageToken?: string };
+    for (const item of result.items || []) if (item.id && item.status !== 'cancelled') existing.set(item.id, item.extendedProperties?.private?.classio_hash || '');
     pageToken = result.nextPageToken || '';
   } while (pageToken);
-  const desired = new Set<string>(); let synced = 0;
-  const upsert = async (id: string, body: Record<string, unknown>, legacyId = false) => {
-    desired.add(id);
+  const desired = new Set<string>(); let synced = 0; let conflicts = 0;
+  const upsert = async (defaultId: string, body: Record<string, unknown>, legacyId = '') => {
     const hash = createHash('sha256').update(JSON.stringify(body)).digest('hex');
-    if (existing.get(id) === hash) return;
-    const event = { ...body, id, extendedProperties: { private: { classio_owner: uid, classio_hash: hash } } };
-    let response = await googleRequest(token, existing.has(id) || legacyId ? 'PUT' : 'POST', existing.has(id) || legacyId ? `/${encodeURIComponent(id)}?sendUpdates=all` : '?sendUpdates=all', event);
-    if (response.status === 404 && legacyId) response = await googleRequest(token, 'POST', '?sendUpdates=all', event);
-    if (!response.ok) throw new Error(`Google Calendar returned ${response.status} while syncing a lesson.`);
-    synced += 1;
+    // Google may keep a deleted event ID reserved. Deterministic replacements
+    // let repeated or overlapping syncs converge on the same event.
+    const candidates = [legacyId || defaultId];
+    if (legacyId && legacyId !== defaultId) candidates.push(defaultId);
+    for (let attempt = 1; attempt <= 5; attempt++) candidates.push(`${defaultId}r${attempt}`);
+    const firstExisting = candidates.findIndex((id) => existing.has(id));
+    for (const id of candidates.slice(Math.max(0, firstExisting))) {
+      if (existing.get(id) === hash) { desired.add(id); return; }
+      const path = `/${encodeURIComponent(id)}`;
+      const event = { ...body, id, extendedProperties: { private: { classio_owner: uid, classio_hash: hash } } };
+      let response = existing.has(id) || id === legacyId
+        ? await googleRequest(token, 'PUT', `${path}?sendUpdates=all`, event)
+        : undefined;
+      if (!response || eventMissing(response)) {
+        response = await googleRequest(token, 'POST', '?sendUpdates=all', event);
+        if (response.status === 409) {
+          const lookup = await googleRequest(token, 'GET', path);
+          if (eventMissing(lookup)) continue;
+          if (lookup.status === 409) break;
+          if (!lookup.ok) throw new Error(`Google Calendar returned ${lookup.status} while checking a conflicting lesson.`);
+          const current = await lookup.json() as GoogleLessonEvent;
+          if (current.status === 'cancelled') continue;
+          const metadata = current.extendedProperties?.private;
+          const knownLegacyEvent = id === legacyId && !metadata?.classio_owner;
+          if (metadata?.classio_owner !== uid && !knownLegacyEvent) continue;
+          if (metadata?.classio_hash === hash) { desired.add(id); return; }
+          response = await googleRequest(token, 'PUT', `${path}?sendUpdates=all`, event);
+          if (eventMissing(response)) continue;
+        }
+      }
+      if (response.status === 409) break;
+      if (!response.ok) throw new Error(`Google Calendar returned ${response.status} while syncing a lesson.`);
+      desired.add(id);
+      synced += 1;
+      return;
+    }
+    conflicts += 1;
   };
   const details = (student: string, note = '') => { const info = studentInfo.get(student); return { summary: `Classio: ${student}`, description: [note, info?.zoom_link ? `Lesson link: ${info.zoom_link}` : '', info?.address ? `Address: ${info.address}` : ''].filter(Boolean).join('\n'), ...(info?.address ? { location: info.address } : {}), ...(info?.email ? { attendees: [{ email: info.email, displayName: student }] } : {}) }; };
   for (const row of schedules.data || []) {
@@ -182,7 +219,7 @@ export async function syncGoogleCalendar(uid: string) {
     const legacyId = String(row.gcal_event_id || '');
     if (row.status === 'cancelled' && legacyId) {
       const deletion = await googleRequest(token, 'DELETE', `/${encodeURIComponent(legacyId)}`);
-      if (!deletion.ok && deletion.status !== 404) throw new Error(`Google Calendar returned ${deletion.status} while removing a cancelled lesson.`);
+      if (!deletion.ok && !eventMissing(deletion)) throw new Error(`Google Calendar returned ${deletion.status} while removing a cancelled lesson.`);
     }
     if (row.status !== 'scheduled' || !row.new_datetime) continue;
     const student = String(row.student || 'Student'); const start = new Date(String(row.new_datetime)); if (Number.isNaN(start.valueOf())) continue;
@@ -190,13 +227,14 @@ export async function syncGoogleCalendar(uid: string) {
     const date = dateInTimezone(start, timezone);
     if (((freezes.data || []) as FreezeRow[]).some((freeze) => String(freeze.student) === student && freeze.start_date && String(freeze.start_date).slice(0, 10) <= date && (!freeze.end_date || String(freeze.end_date).slice(0, 10) >= date))) continue;
     const end = new Date(start.getTime() + Number(row.duration_minutes || 60) * 60_000);
-    await upsert(legacyId || eventId(uid, 'o', row.id), { ...details(student, String(row.note || '')), start: { dateTime: start.toISOString() }, end: { dateTime: end.toISOString() } }, Boolean(legacyId));
+    await upsert(eventId(uid, 'o', row.id), { ...details(student, String(row.note || '')), start: { dateTime: start.toISOString() }, end: { dateTime: end.toISOString() } }, legacyId);
   }
+  if (conflicts) throw new Error(`Google Calendar returned 409 for ${conflicts} lesson export(s). Other lessons were processed.`);
   // Remove only events previously created by this integration. Other Google events remain untouched.
   let removed = 0;
   for (const id of existing.keys()) if (!desired.has(id)) {
     const deletion = await googleRequest(token, 'DELETE', `/${encodeURIComponent(id)}`);
-    if (!deletion.ok && deletion.status !== 404) throw new Error(`Google Calendar returned ${deletion.status} while removing a cancelled lesson.`);
+    if (!deletion.ok && !eventMissing(deletion)) throw new Error(`Google Calendar returned ${deletion.status} while removing a cancelled lesson.`);
     removed += 1;
   }
   return { synced, removed };
