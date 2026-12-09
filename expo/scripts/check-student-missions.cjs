@@ -58,3 +58,26 @@ oralWorkspace.assignments[0].status = 'graded'; oralWorkspace.assignments[0].sco
 assert.equal(missions.smartPlanMissionComplete(oralMission, missions.passedMissionResourceIds(oralWorkspace)), true);
 assert.deepEqual(missions.smartPlanMissionResources([{ id: '501', kind: 'oral_presentation', title: 'Shopping for Food', topic: 'Shopping for Food', subject: 'English' }], 'english', { title: 'Shopping for Food' }, 'improve_speaking').map((row) => row.kind), []);
 console.log('Student mission and completed-resource fixtures passed.');
+
+const { speakingAssignmentsByTopic } = load('src/services/student-assigned-topics.ts', {
+  '@/lib/subjects': subjects,
+  '@/services/student-recommendation-semantic': semantic,
+});
+const lessonTopic = { id: 101, assignment_type: 'lesson_plan_topic', teacher_id: 'teacher', subject_key: 'spanish', topic: 'Ordering at a restaurant', title: 'Restaurant dialogue', status: 'assigned' };
+const speaking = { id: 201, assignment_type: 'oral_presentation', teacher_id: 'teacher', subject_key: 'spanish', topic: 'Ordering at a Restaurant!', title: 'Role-play with the waiter', status: 'assigned' };
+const byTopic = speakingAssignmentsByTopic([
+  { ...lessonTopic, id: 102, teacher_id: 'another-teacher' },
+  lessonTopic,
+  { ...lessonTopic, id: 103, topic: 'Travel plans', title: 'Travel plans', learning_program_topic_id: 42, learning_program_assignment_id: 10 },
+  speaking,
+  { ...speaking, id: 202, learning_program_topic_id: 42, learning_program_assignment_id: 10 },
+  { ...speaking, id: 203, subject_key: 'english' },
+  { ...speaking, id: 204, status: 'archived' },
+  { ...speaking, id: 205, topic: 'Ordering at a restaurant in Spanish' },
+  { ...speaking, id: 206, topic: 'Multiplication', title: 'Times tables' },
+]);
+assert.deepEqual([...byTopic].map(([id, rows]) => [id, rows.map((row) => row.id)]), [
+  ['101', [201, 205]],
+  ['103', [202]],
+]);
+console.log('Speaking assignments are grouped under their matching lesson topics.');

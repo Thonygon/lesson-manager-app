@@ -1,5 +1,6 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
+import { GoogleCalendarReconnectRequired } from '@/lib/google-calendar-connection';
 
 const googleScope = 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly';
 const appUrl = 'https://app.masterclassio.com';
@@ -61,6 +62,9 @@ function stateUser(state: string) {
 async function tokenRequest(body: URLSearchParams) {
   const response = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body, signal: AbortSignal.timeout(15000) });
   const data = await response.json() as Record<string, unknown>;
+  if (!response.ok && body.get('grant_type') === 'refresh_token' && data.error === 'invalid_grant') {
+    throw new GoogleCalendarReconnectRequired();
+  }
   if (!response.ok || !data.access_token) throw new Error(String(data.error_description || data.error || 'Google authorization failed.'));
   return data;
 }
@@ -106,7 +110,11 @@ export async function accessToken(uid: string) {
   if (stored.token && stored.expires_at && stored.expires_at > Date.now() + 60_000) return stored.token;
   const cfg = config();
   const data = await tokenRequest(new URLSearchParams({ refresh_token: stored.refresh_token, client_id: cfg.clientId, client_secret: cfg.clientSecret, grant_type: 'refresh_token' }));
-  const updated = { ...stored, token: String(data.access_token), expires_at: Date.now() + Number(data.expires_in || 3600) * 1000 };
+  const updated = {
+    token: String(data.access_token),
+    refresh_token: typeof data.refresh_token === 'string' && data.refresh_token ? data.refresh_token : stored.refresh_token,
+    expires_at: Date.now() + Number(data.expires_in || 3600) * 1000,
+  };
   await saveTokens(uid, updated); return updated.token;
 }
 

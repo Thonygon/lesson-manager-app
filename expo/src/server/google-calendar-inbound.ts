@@ -1,3 +1,4 @@
+import { GoogleCalendarReconnectRequired } from '@/lib/google-calendar-connection';
 import { accessToken, serverClient } from '@/server/google-calendar';
 
 export type GoogleCalendarItem = { id: string; summary: string; primary: boolean; accessRole: string; selected: boolean };
@@ -27,7 +28,7 @@ async function googleGet(token: string, path: string) {
     headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15000), cache: 'no-store',
   });
   if (!response.ok) {
-    if (response.status === 403) throw new Error('Reconnect Google Calendar to grant calendar-list access.');
+    if (response.status === 403 && path.startsWith('/users/me/calendarList?')) throw new GoogleCalendarReconnectRequired();
     throw new Error(`Google Calendar returned ${response.status}.`);
   }
   return response.json() as Promise<Record<string, unknown>>;
@@ -214,12 +215,13 @@ async function refreshCalendarRange(uid: string, token: string, calendarId: stri
   if (sourceError) throw sourceError;
 }
 
-export async function getGoogleCalendarEvents(uid: string, start: string, end: string, timezone = 'UTC'): Promise<{ events: GoogleCalendarEvent[]; warning: string }> {
+export async function getGoogleCalendarEvents(uid: string, start: string, end: string, timezone = 'UTC'): Promise<{ events: GoogleCalendarEvent[]; warning: string; reconnectRequired: boolean }> {
   const range = inboundDateRange(start, end);
   try { new Intl.DateTimeFormat('en-US', { timeZone: timezone }); } catch { throw new Error('Choose a valid calendar timezone.'); }
   const ids = await selectedSources(uid);
-  if (!ids.length) return { events: [], warning: '' };
+  if (!ids.length) return { events: [], warning: '', reconnectRequired: false };
   let warning = '';
+  let reconnectRequired = false;
   // A one-day margin covers the UTC offsets on either side of the requested
   // local dates, including daylight-saving transitions.
   const paddedFirst = new Date(Date.parse(range.first) - 86_400_000).toISOString();
@@ -228,7 +230,8 @@ export async function getGoogleCalendarEvents(uid: string, start: string, end: s
     const token = await accessToken(uid);
     for (const id of ids) await refreshCalendarRange(uid, token, id, paddedFirst, paddedEnd);
   } catch (error) {
-    warning = error instanceof Error ? error.message : 'Google Calendar could not refresh.';
+    if (error instanceof GoogleCalendarReconnectRequired) reconnectRequired = true;
+    else warning = error instanceof Error ? error.message : 'Google Calendar could not refresh.';
   }
   const db = serverClient();
   const { data, error } = await db.from('classio_google_calendar_events')
@@ -249,7 +252,7 @@ export async function getGoogleCalendarEvents(uid: string, start: string, end: s
     : { data: [], error: null };
   if (studentError) throw studentError;
   const names = new Map((students || []).map((row) => [Number(row.id), String(row.student || '')]));
-  return { warning, events: rows.filter((row) => !hiddenKeys.has(`${row.calendar_id}\0${row.event_id}`)).map((row) => ({
+  return { warning, reconnectRequired, events: rows.filter((row) => !hiddenKeys.has(`${row.calendar_id}\0${row.event_id}`)).map((row) => ({
     calendarId: row.calendar_id, id: row.event_id, title: row.title, startAt: row.start_at || '', endAt: row.end_at || '',
     allDay: row.all_day, dateKey: row.date_key, status: row.status, htmlLink: row.html_link,
     studentId: importMap.get(`${row.calendar_id}\0${row.event_id}`) || null,

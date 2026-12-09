@@ -49,12 +49,14 @@ const calendarRows = {
 };
 process.env.SUPABASE_URL = 'https://fixture.example';
 process.env.SUPABASE_SECRET_KEY = 'fixture-key';
+const validTokens = { token: 'fixture-access', refresh_token: 'fixture-refresh', expires_at: Date.now() + 600_000 };
+let storedTokens = validTokens;
 const db = { from(table) { return {
   select() {
     const query = {
       eq() { return query; },
       limit() {
-        if (table === 'classio_google_calendar_credentials') return { async maybeSingle() { return { data: { tokens: { token: 'fixture-access', refresh_token: 'fixture-refresh', expires_at: Date.now() + 600_000 } } }; } };
+        if (table === 'classio_google_calendar_credentials') return { async maybeSingle() { return { data: { tokens: storedTokens } }; } };
         return Promise.resolve({ data: calendarRows[table] });
       },
     };
@@ -64,7 +66,44 @@ const db = { from(table) { return {
   delete() { return { eq(column, value) { writes.push([table, 'delete', column, value]); return Promise.resolve({ error: null }); } }; },
   update(payload) { return { eq(column, value) { writes.push([table, 'update', payload, column, value]); return Promise.resolve({ error: null }); } }; },
 }; } };
-const { saveTokens, syncGoogleCalendar } = load('src/server/google-calendar.ts', (name) => name === '@supabase/supabase-js' ? { createClient: () => db } : require(name));
+const connection = load('src/lib/google-calendar-connection.ts');
+const { accessToken, saveTokens, syncGoogleCalendar } = load('src/server/google-calendar.ts', (name) => {
+  if (name === '@supabase/supabase-js') return { createClient: () => db };
+  if (name === '@/lib/google-calendar-connection') return connection;
+  return require(name);
+});
+
+async function checkTokenRecovery() {
+  const originalFetch = globalThis.fetch;
+  storedTokens = { ...validTokens, expires_at: 0 };
+  const before = writes.length;
+  globalThis.fetch = async () => Response.json({ error: 'invalid_grant', error_description: 'Token has been expired or revoked.' }, { status: 400 });
+  try {
+    await assert.rejects(accessToken(uid), connection.GoogleCalendarReconnectRequired);
+    assert.equal(writes.length, before, 'rejected credentials must leave cached events and selected calendars intact');
+
+    const reconnectApi = load('src/app/api/google-calendar+api.ts', (name) => name === '@/lib/google-calendar-connection' ? connection : { authorizedUser: async () => uid, syncGoogleCalendar });
+    const response = await reconnectApi.POST(new Request('https://fixture.example/api/google-calendar', { method: 'POST', body: JSON.stringify({ action: 'sync' }) }));
+    assert.equal(response.status, 409);
+    assert.equal((await response.json()).code, connection.GOOGLE_CALENDAR_RECONNECT_REQUIRED);
+
+    globalThis.fetch = async () => Response.json({ error: 'temporarily_unavailable' }, { status: 503 });
+    await assert.rejects(accessToken(uid), (error) => !(error instanceof connection.GoogleCalendarReconnectRequired) && /temporarily_unavailable/.test(error.message));
+    assert.equal(writes.length, before);
+
+    globalThis.fetch = async () => Response.json({ access_token: 'renewed-access', refresh_token: 'renewed-refresh', expires_in: 3600 });
+    assert.equal(await accessToken(uid), 'renewed-access');
+    assert.equal(writes[before][2].tokens.refresh_token, 'renewed-refresh');
+    assert.equal(JSON.parse(writes[before + 1][2].gcal_tokens).refresh_token, 'renewed-refresh');
+
+    globalThis.fetch = async () => Response.json({ access_token: 'next-access', expires_in: 3600 });
+    assert.equal(await accessToken(uid), 'next-access');
+    assert.equal(writes[before + 2][2].tokens.refresh_token, validTokens.refresh_token);
+  } finally {
+    storedTokens = validTokens;
+    globalThis.fetch = originalFetch;
+  }
+}
 
 async function checkOutboundConflicts() {
   const liveId = `${eventPrefix}1`;
@@ -132,6 +171,7 @@ async function checkOutboundConflicts() {
   await saveTokens('fixture-user', null);
   assert.equal(writes[2][1], 'delete');
   assert.equal(writes[3][2].gcal_tokens, null, 'disconnect must clear legacy credentials');
+  await checkTokenRecovery();
   await checkOutboundConflicts();
   console.log('Google Calendar sync fixtures passed');
 })().catch((error) => { console.error(error); process.exitCode = 1; });

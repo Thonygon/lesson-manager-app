@@ -10,7 +10,7 @@ import { YoutubeVideo } from '@/components/youtube-video';
 import { useYoutubeAvailability } from '@/lib/youtube-availability';
 import { youtubeVideoId } from '@/lib/youtube';
 import { canonicalSubjectKey, canonicalSubjectLabel } from '@/lib/subjects';
-import { canonicalChoice, canonicalTrueFalse } from '@/services/student-practice-answer-normalization';
+import { canonicalTrueFalse, choiceOptionIndex } from '@/services/student-practice-answer-normalization';
 import { canonicalLearnerStageKey, learnerStageLabel } from '@/lib/learner-stages';
 import { ResourceShowcaseCard } from '@/components/resource-showcase-card';
 import { SourceTextReference } from '@/components/source-text-reference';
@@ -61,8 +61,21 @@ function WordSearchAnswer({ question, index, answers, result, setAnswers, t }: {
 function QuestionAnswer({ question, index, answers, result, gradedCorrect, setAnswers, t }: { question: PracticeMaterial['questions'][number]; index: number; answers: Record<string, string>; result: PracticeResult | null; gradedCorrect?: boolean; setAnswers: Dispatch<SetStateAction<Record<string, string>>>; t: (key: string, params?: Record<string, string | number>) => string }) {
   const value = answers[String(index)] || '';
   if (question.exerciseType === 'word_search_vocab') return <WordSearchAnswer question={question} index={index} answers={answers} result={result} setAnswers={setAnswers} t={t} />;
-  if (question.options.length && ['matching', 'vocabulary'].includes(question.exerciseType)) return <SelectField label={question.exerciseType === 'matching' ? t('student.matchAnswer') : t('student.vocabularyAnswer')} value={value} options={[{ value: '', label: t('student.chooseAnswer') }, ...question.options.map((option) => ({ value: option, label: option }))]} onChange={(next) => { if (!result) setAnswers((current) => ({ ...current, [String(index)]: next })); }} />;
-  if (question.options.length) return <View style={styles.options}>{question.options.map((option) => { const display = question.exerciseType === 'true_false' ? t(option.toLocaleLowerCase() === 'true' ? 'student.true' : 'student.false') : option; const canonical = (answer: string) => question.exerciseType === 'true_false' ? canonicalTrueFalse(answer) : canonicalChoice(answer, question.options); const selected = Boolean(value) && canonical(value) === canonical(option); const expected = canonical(option) === canonical(question.answer); return <Pressable key={option} onPress={() => !result && setAnswers((current) => ({ ...current, [String(index)]: option }))} style={[styles.option, selected && !result && styles.optionSelected, result && selected && (gradedCorrect ? styles.optionCorrect : styles.optionIncorrect), result && expected && styles.optionCorrect]}><Text style={styles.optionText}>{display}</Text></Pressable>; })}</View>;
+  if (question.options.length && ['matching', 'vocabulary'].includes(question.exerciseType)) return <SelectField label={question.exerciseType === 'matching' ? t('student.matchAnswer') : t('student.vocabularyAnswer')} value={value} options={[{ value: '', label: t('student.chooseAnswer') }, ...[...new Set(question.options)].map((option) => ({ value: option, label: option }))]} onChange={(next) => { if (!result) setAnswers((current) => ({ ...current, [String(index)]: next })); }} />;
+  if (question.options.length) {
+    const optionIndex = (answer: string) => choiceOptionIndex(question.exerciseType === 'true_false' ? canonicalTrueFalse(answer) : answer, question.options);
+    const selectedIndex = optionIndex(value);
+    const expectedIndex = optionIndex(question.answer);
+    return <View style={styles.options}>{question.options.map((option, optionPosition) => {
+      if (question.options.indexOf(option) !== optionPosition) return null;
+      const display = question.exerciseType === 'true_false' ? t(option.toLowerCase() === 'true' ? 'student.true' : 'student.false') : option;
+      const selected = selectedIndex === optionPosition;
+      const expected = expectedIndex === optionPosition;
+      return <Pressable key={optionPosition} accessibilityRole="button" accessibilityState={{ selected }} onPress={() => {
+        if (!result) setAnswers((current) => ({ ...current, [String(index)]: option }));
+      }} style={[styles.option, selected && !result && styles.optionSelected, result && selected && (gradedCorrect ? styles.optionCorrect : styles.optionIncorrect), result && expected && styles.optionCorrect]}><Text style={styles.optionText}>{display}</Text></Pressable>;
+    })}</View>;
+  }
   return <Field editable={!result} value={value} onChangeText={(next) => setAnswers((current) => ({ ...current, [String(index)]: next }))} multiline={['short_answer', 'reading_comprehension', 'writing_prompt', 'problem_solving', 'show_your_work', 'data_analysis', 'process_explanation', 'hypothesis_and_conclusion', 'theory_questions'].includes(question.exerciseType)} placeholder={t('student.yourAnswer')} />;
 }
 

@@ -1,3 +1,4 @@
+import { GOOGLE_CALENDAR_RECONNECT_REQUIRED, GoogleCalendarReconnectRequired } from '@/lib/google-calendar-connection';
 import { authorizedUser, connectionUrl, disconnectGoogle, googleConfigured, googleConnected, syncGoogleCalendar } from '@/server/google-calendar';
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'private, no-store', Vary: 'Authorization' } });
@@ -20,6 +21,7 @@ export async function POST(request: Request) {
     if (body.action === 'sync') return json(await syncGoogleCalendar(uid));
     return json({ error: 'Unknown calendar action.' }, 400);
   } catch (error) {
+    if (error instanceof GoogleCalendarReconnectRequired) return json({ error: errorMessage(error), code: GOOGLE_CALENDAR_RECONNECT_REQUIRED }, 409);
     const message = errorMessage(error);
     return json({ error: message }, /expired|Sign in/.test(message) ? 401 : /configured|credentials/.test(message) ? 503 : 502);
   }

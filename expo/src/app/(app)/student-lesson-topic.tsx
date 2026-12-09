@@ -11,6 +11,7 @@ import { canonicalSubjectKey } from '@/lib/subjects';
 import { useAppPreferences } from '@/providers/app-preferences';
 import type { ClassioRecord } from '@/services/classio-data';
 import { getPublicResourcePreviewImages, type PublicResource, type PublicResourceKind } from '@/services/public-data';
+import { speakingAssignmentsByTopic } from '@/services/student-assigned-topics';
 import { getStudentAssignmentForPractice, getStudentWorkspace, type StudentWorkspace } from '@/services/student-data';
 import { logStudentRecommendation, logStudentRecommendationOpen } from '@/services/student-practice';
 import { scoreStudentRecommendationCandidates } from '@/services/student-recommendation-ranking';
@@ -24,7 +25,7 @@ const text = (value: unknown) => typeof value === 'string' || typeof value === '
 
 export default function StudentLessonTopicScreen() {
   const { t } = useAppPreferences();
-  const { assignmentId, returnTo } = useLocalSearchParams<{ assignmentId?: string; returnTo?: string }>();
+  const { assignmentId, returnTo, topicPage } = useLocalSearchParams<{ assignmentId?: string; returnTo?: string; topicPage?: string }>();
   const [assignment, setAssignment] = useState<ClassioRecord | null>(null);
   const [resources, setResources] = useState<PublicResource[]>([]);
   const [workspace, setWorkspace] = useState<StudentWorkspace | null>(null);
@@ -48,10 +49,15 @@ export default function StudentLessonTopicScreen() {
     let active = true;
     setResourcesLoading(true);
     setResourcesError('');
-    void Promise.all([getStudentPublicPracticeResources(), getStudentWorkspace('home')])
-      .then(([rows, value]) => { if (active) { setResources(rows); setWorkspace(value); } })
-      .catch((reason) => { if (active) setResourcesError(reason instanceof Error ? reason.message : t('student.loadFailed')); })
-      .finally(() => { if (active) setResourcesLoading(false); });
+    void Promise.allSettled([getStudentPublicPracticeResources(), getStudentWorkspace('home')])
+      .then(([publicResources, studentWorkspace]) => {
+        if (!active) return;
+        if (publicResources.status === 'fulfilled') setResources(publicResources.value);
+        if (studentWorkspace.status === 'fulfilled') setWorkspace(studentWorkspace.value);
+        const failure = [studentWorkspace, publicResources].find((result) => result.status === 'rejected');
+        if (failure) setResourcesError(failure.reason instanceof Error ? failure.reason.message : t('student.loadFailed'));
+        setResourcesLoading(false);
+      });
     return () => { active = false; };
   }, [t]);
   const recommendations = useMemo(() => {
@@ -85,6 +91,8 @@ export default function StudentLessonTopicScreen() {
     if (!assignment || !workspace) return [];
     const subject = canonicalSubjectKey(assignment.subject_key || assignment.subject_label);
     const topic = text(assignment.topic || assignment.title);
+    const assignments = workspace.assignments.some((row) => text(row.id) === text(assignment.id)) ? workspace.assignments : [...workspace.assignments, assignment];
+    const speaking = speakingAssignmentsByTopic(assignments).get(text(assignment.id)) ?? [];
     const matches = workspace.assignments.filter((row) => {
       const kind = text(row.assignment_type);
       if (!['worksheet', 'exam', 'video'].includes(kind) || canonicalSubjectKey(row.subject_key || row.subject_label) !== subject) return false;
@@ -92,7 +100,7 @@ export default function StudentLessonTopicScreen() {
       return Boolean(direct || semanticTextAffinity([row.topic, row.title], [topic, assignment.title]) >= 0.5);
     });
     const seen = new Set<string>();
-    return matches.filter((row) => { const key = `${text(row.assignment_type)}:${text(row.source_record_id || row.id)}`; if (seen.has(key)) return false; seen.add(key); return true; });
+    return [...speaking, ...matches].filter((row) => { const key = `${text(row.assignment_type)}:${text(row.source_record_id || row.id)}`; if (seen.has(key)) return false; seen.add(key); return true; });
   }, [assignment, workspace]);
   useEffect(() => {
     const groups = new Map<PublicResourceKind, PublicResource[]>();
@@ -110,7 +118,7 @@ export default function StudentLessonTopicScreen() {
   }, [recommendations]);
   const due = assignment?.due_at ? new Date(text(assignment.due_at)).toLocaleDateString() : '';
   return <AppShell title={t('student.smartPlan.assignedTopics')} eyebrow={t('student.learningSpace')}>
-    <BackLink label={t(returnTo === 'student-study-plan' ? 'student.backToSmartPlan' : 'student.lessonTopic.backHome')} onPress={() => router.replace(returnTo === 'student-study-plan' ? '/student-study-plan' : '/student-home')} />
+    <BackLink label={t(returnTo === 'student-study-plan' ? 'student.backToSmartPlan' : 'student.lessonTopic.backHome')} onPress={() => router.replace(returnTo === 'student-study-plan' ? { pathname: '/student-study-plan', params: { section: 'topics', topicPage: topicPage || '1' } } : '/student-home')} />
     {loading ? <LoadingState /> : error ? <EmptyState title={t('student.loadFailed')} body={error} action={<Button onPress={() => void load()}>{t('common.refresh')}</Button>} /> : assignment ? <Panel style={styles.card}>
       <Text style={styles.kicker}>📒 {t('student.smartPlan.lessonTopic')}</Text>
       <Text style={styles.title}>{text(assignment.title || assignment.topic || t('student.topic'))}</Text>
@@ -120,15 +128,18 @@ export default function StudentLessonTopicScreen() {
       <Text style={styles.caption}>{t('student.lessonTopic.caption')}</Text>
     </Panel> : null}
     {assignment ? <View style={styles.resources}>
-      {resourcesLoading ? <LoadingState /> : resourcesError ? <EmptyState title={t('student.loadFailed')} body={resourcesError} /> : <>
+      {resourcesLoading ? <LoadingState /> : null}
       {assignedResources.length ? <View style={styles.resourceSection}><Text style={styles.resourcesTitle}>{t('student.lessonTopic.teacherTasks')}</Text><View style={styles.grid}>{assignedResources.map((row) => {
         const kind = text(row.assignment_type) as PublicResourceKind;
         const item: PublicResource = { id: text(row.id), kind, title: text(row.title), subject: text(row.subject_label || row.subject_key), topic: text(row.topic), stage: '', level: '', author: '', description: text(row.teacher_note), imageUrl: '', createdAt: text(row.created_at), raw: row };
-        return <ResourceShowcaseCard key={`assigned:${row.id}`} item={item} eyebrow={t('student.assignment')} description={text(row.teacher_note || row.topic)} onPress={() => router.push({ pathname: '/student-practice', params: { assignmentId: text(row.id), returnTo: 'student-lesson-topic', topicAssignmentId: assignmentId, topicReturnTo: returnTo || '' } })} />;
+        return <ResourceShowcaseCard key={`assigned:${row.id}`} item={item} eyebrow={t('student.assignment')} description={text(row.teacher_note || row.topic)} onPress={() => {
+          const params = { assignmentId: text(row.id), returnTo: 'student-lesson-topic', topicAssignmentId: text(assignment.id), topicReturnTo: returnTo || '', topicPage: topicPage || '1' };
+          router.push({ pathname: kind === 'oral_presentation' ? '/oral-assignment' : '/student-practice', params });
+        }} />;
       })}</View></View> : null}
       {recommendations.length ? <View style={styles.resourceSection}><View style={styles.resourcesTitleWithHelp}><Text style={styles.resourcesTitle}>{t('student.lessonTopic.recommended')}</Text><HelpIcon title={t('transparency.howRecommendationsWork')}>{[t('transparency.studentScope'), t('transparency.studentChallenge')].join('\n\n')}</HelpIcon></View><Text style={styles.resourcesHint}>{t('student.lessonTopic.resourcesHint')}</Text><View style={styles.grid}>{recommendations.map((resource) => <ResourceShowcaseCard key={`${resource.kind}:${resource.id}`} item={resource} eyebrow={t('student.forYou')} description={resource.topic || resource.description || t('resources.noDescription')} onPress={() => { void logStudentRecommendationOpen({ ...resource, learningProgramTopicId: Number(assignment.learning_program_topic_id) || undefined }, 'student_lesson_topic').catch((reason) => console.warn('Lesson topic recommendation open failed', reason)); router.push({ pathname: '/student-practice', params: { kind: resource.kind, resourceId: resource.id, returnTo: 'student-lesson-topic', topicAssignmentId: assignmentId, topicReturnTo: returnTo || '' } }); }} />)}</View></View> : null}
-      {!assignedResources.length && !recommendations.length ? <Text style={styles.caption}>{t('student.lessonTopic.noResources')}</Text> : null}
-      </>}
+      {resourcesError ? <EmptyState title={t('student.loadFailed')} body={resourcesError} /> : null}
+      {!resourcesLoading && !resourcesError && !assignedResources.length && !recommendations.length ? <Text style={styles.caption}>{t('student.lessonTopic.noResources')}</Text> : null}
     </View> : null}
   </AppShell>;
 }

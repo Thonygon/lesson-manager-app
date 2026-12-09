@@ -47,17 +47,34 @@ export function canonicalTrueFalse(value: unknown): string {
   return answer;
 }
 
-export function choiceIndex(value: unknown, optionCount: number): number {
-  const answer = normalizePracticeAnswer(value);
-  const marker = answer.match(/^(?:(?:option|opcion|opcao|secenek|choice|answer)\s*)?([a-z]|\d+)(?:[).:-].*)?$/);
+const literalOption = (value: unknown) => String(value ?? '').trim().normalize('NFC');
+
+const choiceLabel = (value: unknown) => literalOption(value)
+  .replace(/^(?:option\s+)?[A-Z][).:-]\s+/i, '')
+  .replace(/\s+/g, ' ').toLowerCase();
+
+function choiceReferenceIndex(value: unknown, optionCount: number): number {
+  const marker = literalOption(value).toLowerCase().match(/^(?:(?:option|opci[oó]n|op[cç][aã]o|se[cç]enek|choice|answer)\s+)?([a-z]|\d+)(?:[).:-](?:\s+.*)?)?$/);
   if (!marker) return -1;
   const index = /^\d+$/.test(marker[1]) ? Number(marker[1]) - 1 : marker[1].charCodeAt(0) - 97;
   return index >= 0 && index < optionCount ? index : -1;
 }
 
+/** Resolve displayed text before interpreting a legacy letter or number key. */
+export function choiceOptionIndex(value: unknown, options: string[], allowReference = true): number {
+  const literal = literalOption(value);
+  if (!literal) return -1;
+  const exact = options.findIndex((option) => literalOption(option) === literal);
+  if (exact >= 0) return exact;
+
+  const label = choiceLabel(value);
+  const byLabel = options.map(choiceLabel);
+  const match = byLabel.indexOf(label);
+  if (match >= 0) return byLabel.lastIndexOf(label) === match ? match : -1;
+  return allowReference ? choiceReferenceIndex(value, options.length) : -1;
+}
+
 export function canonicalChoice(value: unknown, options: string[]): string {
-  const optionText = (item: unknown) => normalizePracticeAnswer(String(item ?? '').replace(/^\s*(?:option\s*)?[A-Z][).:-]\s*/i, ''));
-  const index = choiceIndex(value, options.length);
-  if (index >= 0) return optionText(options[index]);
-  return optionText(value);
+  const index = choiceOptionIndex(value, options);
+  return index >= 0 ? literalOption(options[index]) : literalOption(value);
 }

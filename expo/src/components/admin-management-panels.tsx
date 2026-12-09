@@ -41,7 +41,7 @@ function inferredPremiumHighlight(key: string, features: Row) {
 
 const yesNo = (t: (key: string) => string) => [{ value: 'yes', label: t('admin.value.yes') }, { value: 'no', label: t('admin.value.no') }];
 function ConfirmAction({ checked, onChange, label }: { checked: boolean; onChange: (value: boolean) => void; label: string }) {
-  return <Pressable accessibilityRole="checkbox" accessibilityState={{ checked }} onPress={() => onChange(!checked)} style={styles.confirmRow}><Text style={styles.confirmMark}>{checked ? '☑' : '☐'}</Text><Text style={styles.confirmText}>{label}</Text></Pressable>;
+  return <Pressable accessibilityRole="checkbox" accessibilityLabel={label} accessibilityState={{ checked }} onPress={() => onChange(!checked)} style={styles.confirmRow}><Text style={styles.confirmMark}>{checked ? '☑' : '☐'}</Text><Text style={styles.confirmText}>{label}</Text></Pressable>;
 }
 
 function PlanFeatureToggle({ label, enabled, onChange }: { label: string; enabled: boolean; onChange: (value: boolean) => void }) {
@@ -75,26 +75,48 @@ export function AdminAccountPanel({ plans, reload }: { profiles: Row[]; plans: R
   const [createReason, setCreateReason] = useState(''), [confirmCreate, setConfirmCreate] = useState(false);
   const activeModes = [...(canTeach ? ['teacher'] : []), ...(canStudy ? ['student'] : []), ...(role === 'admin' ? ['admin'] : []), ...(role === 'admin' || staffRole ? ['developer_workspace'] : [])];
   const selectedMode = activeModes.includes(activeMode) ? activeMode : activeModes[0] || '';
+  const planOptions = plans.filter((row) => row.active !== false && id(row.id))
+    .map((row) => ({ value: id(row.id), label: id(row.name || row.id) }));
+  const selectedPlan = planOptions.some((option) => option.value === plan) ? plan : '';
+  const inviteEmail = email.trim();
+  const inviteReason = createReason.trim();
+  const missingRequirements = [
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inviteEmail) && 'admin.inviteNeedsEmail',
+    !selectedMode && 'admin.inviteNeedsWorkspace',
+    !selectedPlan && (planOptions.length ? 'admin.inviteNeedsPlan' : 'admin.inviteNoPlans'),
+    !inviteReason && 'admin.inviteNeedsReason',
+    !confirmCreate && 'admin.inviteNeedsConfirmation',
+  ].filter((key): key is string => Boolean(key));
+  const canSend = !createAction.busy && missingRequirements.length === 0;
+  const sendInvite = () => {
+    if (!canSend) return;
+    void createAction.run({
+      action: 'account_create', email: inviteEmail, name, role, canTeach, canStudy, staffRole,
+      activeMode: selectedMode, planId: selectedPlan, subscriptionStatus: selectedPlan === 'free' ? 'free' : 'active',
+      accountStatus: 'active', notes, reason: inviteReason,
+    });
+  };
   const changeRole = (value: string) => { const teaching = value !== 'student'; setRole(value); setCanTeach(teaching); setCanStudy(!teaching); setActiveMode(value === 'admin' ? 'admin' : teaching ? 'teacher' : 'student'); };
   return <View style={styles.stack}>
     <Panel style={styles.panel}>
       <Text style={styles.title}>{t('admin.createAccount')}</Text>
       <Text style={styles.help}>{t('admin.createAccountHelp')}</Text>
       <View style={styles.grid}>
-        <View style={styles.field}><Text style={styles.fieldLabel}>{t('common.email')}</Text><Field accessibilityLabel={t('common.email')} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder={t('common.email')} /></View>
+        <View style={styles.field}><Text style={styles.fieldLabel}>{t('common.email')}</Text><Field accessibilityLabel={t('common.email')} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" maxLength={254} placeholder={t('common.email')} /></View>
         <View style={styles.field}><Text style={styles.fieldLabel}>{t('admin.displayName')}</Text><Field accessibilityLabel={t('admin.displayName')} value={name} onChangeText={setName} placeholder={t('admin.displayName')} /></View>
         <View style={styles.field}><SelectField label={t('admin.role')} info={t('admin.info.role')} value={role} options={['teacher', 'student', 'school_admin', 'admin'].map((value) => ({ value, label: t(`admin.value.${value}`) }))} onChange={changeRole} /></View>
         <View style={styles.field}><SelectField label={t('admin.teachingAccess')} value={canTeach ? 'yes' : 'no'} options={yesNo(t)} onChange={(value) => setCanTeach(value === 'yes')} /></View>
         <View style={styles.field}><SelectField label={t('admin.studyAccess')} value={canStudy ? 'yes' : 'no'} options={yesNo(t)} onChange={(value) => setCanStudy(value === 'yes')} /></View>
         <View style={styles.field}><SelectField label={t('admin.initialStaffRole')} value={staffRole} options={[{ value: '', label: t('admin.noStaffRole') }, ...['developer', 'data_scientist'].map((value) => ({ value, label: t(`admin.value.${value}`) }))]} onChange={setStaffRole} /></View>
         <View style={styles.field}><SelectField label={t('admin.defaultMode')} value={selectedMode} options={activeModes.map((value) => ({ value, label: t(`admin.value.${value}`) }))} onChange={setActiveMode} /></View>
-        <View style={styles.field}><SelectField label={t('admin.plan')} info={t('admin.info.plan')} value={plan} options={plans.filter((row) => row.active !== false).map((row) => ({ value: id(row.id), label: id(row.name || row.id) }))} onChange={setPlan} /></View>
+        <View style={styles.field}><SelectField label={t('admin.plan')} info={t('admin.info.plan')} value={selectedPlan} options={planOptions} onChange={setPlan} /></View>
       </View>
       <Text style={styles.help}>{t('admin.createDefaults')}</Text>
       <Text style={styles.fieldLabel}>{t('admin.notes')}</Text><Field accessibilityLabel={t('admin.notes')} value={notes} onChangeText={setNotes} placeholder={t('admin.notes')} multiline numberOfLines={3} />
-      <Text style={styles.fieldLabel}>{t('admin.reason')}</Text><Field accessibilityLabel={t('admin.reason')} value={createReason} onChangeText={setCreateReason} placeholder={t('admin.reasonRequired')} />
+      <Text style={styles.fieldLabel}>{t('admin.reasonRequired')}</Text><Field accessibilityLabel={t('admin.reasonRequired')} value={createReason} onChangeText={setCreateReason} maxLength={800} />
       <ConfirmAction checked={confirmCreate} onChange={setConfirmCreate} label={t('admin.confirmCreate')} />
-      <View style={styles.actions}><Button disabled={createAction.busy || !email.trim() || !createReason.trim() || !selectedMode || !confirmCreate} onPress={() => void createAction.run({ action: 'account_create', email, name, role, canTeach, canStudy, staffRole, activeMode: selectedMode, planId: plan, subscriptionStatus: plan === 'free' ? 'free' : 'active', accountStatus: 'active', notes, reason: createReason })}>{t('admin.sendInvite')}</Button></View>
+      {missingRequirements.length ? <Text accessibilityLiveRegion="polite" style={styles.help}>{missingRequirements.map((key) => t(key)).join(' ')}</Text> : null}
+      <View style={styles.actions}><Button disabled={!canSend} onPress={sendInvite}>{t('admin.sendInvite')}</Button></View>
       <ActionFeedback message={createAction.message} tone={createAction.tone} />
     </Panel>
   </View>;

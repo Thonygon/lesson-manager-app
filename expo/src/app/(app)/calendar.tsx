@@ -18,6 +18,7 @@ import { getGoogleCalendarRange, getHiddenGoogleCalendarEvents, googleCalendarCo
 import type { GoogleCalendarEvent, HiddenGoogleCalendarEvent } from '@/server/google-calendar-inbound';
 import { colors } from '@/theme';
 import { messageOf } from '@/lib/errors';
+import { GoogleCalendarReconnectRequired } from '@/lib/google-calendar-connection';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']; const DURATIONS = [30, 45, 60, 75, 90, 120];
 type ViewMode = 'today' | 'day' | 'week' | 'month'; type FormMode = 'weekly' | 'one_time' | 'pause';
@@ -48,6 +49,7 @@ export default function CalendarScreen() {
   const params = useLocalSearchParams<{ student?: string; action?: string; googleCalendar?: string }>();
   const students = useRecords('students'); const [workspace, setWorkspace] = useState<CalendarWorkspace | null>(null); const [loading, setLoading] = useState(true); const [error, setError] = useState(''); const [message, setMessage] = useState(''); const [messageTone, setMessageTone] = useState<'success' | 'error'>('error'); const [saving, setSaving] = useState(false);
   const [googleEvents, setGoogleEvents] = useState<GoogleCalendarEvent[]>([]); const [googleWarning, setGoogleWarning] = useState(''); const [googleRefresh, setGoogleRefresh] = useState(0); const [selectedGoogle, setSelectedGoogle] = useState<GoogleCalendarEvent | null>(null); const [googleStudentId, setGoogleStudentId] = useState(''); const [googleSaving, setGoogleSaving] = useState(false);
+  const [googleReconnectRequired, setGoogleReconnectRequired] = useState(false);
   const [googleConnected, setGoogleConnected] = useState(false); const [hiddenGoogleEvents, setHiddenGoogleEvents] = useState<HiddenGoogleCalendarEvent[]>([]); const [hiddenGoogleTotal, setHiddenGoogleTotal] = useState(0); const [hiddenGooglePage, setHiddenGooglePage] = useState(1); const [hiddenGoogleError, setHiddenGoogleError] = useState(''); const [hiddenGoogleSaving, setHiddenGoogleSaving] = useState('');
   const [view, setView] = useState<ViewMode>('week');
   const [today, setToday] = useState(localDate);
@@ -66,10 +68,19 @@ export default function CalendarScreen() {
   const range = view === 'month' ? monthRange(focusDate) : view === 'week' ? weekRange(focusDate) : { start: focusDate, end: focusDate };
   useEffect(() => { let active = true; void googleCalendarConnected().then(async (connected) => {
     if (active) setGoogleConnected(connected);
-    if (!connected) { if (active) { setGoogleEvents([]); setGoogleWarning(''); } return; }
+    if (!connected) { if (active) { setGoogleEvents([]); setGoogleWarning(''); setGoogleReconnectRequired(false); } return; }
     const result = await getGoogleCalendarRange(range.start, range.end, timezone);
-    if (active) { setGoogleEvents(result.events); setGoogleWarning(result.warning); }
-  }).catch((cause) => { if (active) { setGoogleEvents([]); setGoogleWarning(cause instanceof Error ? cause.message : t('calendar.googleLoadFailed')); } }); return () => { active = false; }; }, [range.start, range.end, googleRefresh, t, timezone]);
+    if (active) { setGoogleEvents(result.events); setGoogleWarning(result.warning); setGoogleReconnectRequired(result.reconnectRequired); }
+  }).catch((cause) => {
+    if (!active) return;
+    if (cause instanceof GoogleCalendarReconnectRequired) {
+      setGoogleReconnectRequired(true);
+      setGoogleWarning('');
+    } else {
+      setGoogleEvents([]);
+      setGoogleWarning(cause instanceof Error ? cause.message : t('calendar.googleLoadFailed'));
+    }
+  }); return () => { active = false; }; }, [range.start, range.end, googleRefresh, t, timezone]);
   useEffect(() => { if (!googleConnected) { setHiddenGoogleEvents([]); setHiddenGoogleTotal(0); return; } let active = true;
     void getHiddenGoogleCalendarEvents(hiddenGooglePage).then((result) => { if (active) { setHiddenGoogleEvents(result.events); setHiddenGoogleTotal(result.total); setHiddenGoogleError(''); if (hiddenGooglePage > 1 && !result.events.length) setHiddenGooglePage((page) => page - 1); } })
       .catch((cause) => { if (active) setHiddenGoogleError(cause instanceof Error ? cause.message : t('calendar.googleHiddenFailed')); });
@@ -225,7 +236,7 @@ export default function CalendarScreen() {
     </View>
     {googleWarning ? <Panel style={styles.googleWarning}><Text style={styles.googleWarningText}>{t('calendar.googleRefreshWarning')}: {googleWarning}</Text><Button secondary onPress={() => setGoogleRefresh((value) => value + 1)}>{t('calendar.retry')}</Button></Panel> : null}
     {loading ? <LoadingState /> : error ? <EmptyState title={t('calendar.loadFailed')} body={error === 'calendar.loadFailed' ? t('calendar.loadFailed') : error} action={<Button onPress={() => void load()}>{t('calendar.retry')}</Button>} /> : view === 'month' && width < 720 ? <View style={styles.mobileMonthAgenda}>{monthDays.filter((date): date is string => Boolean(date)).map((date) => { const dayEvents = events.filter((event) => event.date === date); return <Pressable key={date} accessibilityRole="button" onPress={() => { setSelectedDate(date); setView('day'); }} style={[styles.mobileDay, date === today && styles.mobileDayToday]}><View style={styles.mobileDayDate}><Text style={styles.mobileDayNumber}>{Number(date.slice(-2))}</Text><Text style={styles.mobileDayWeek}>{parseDate(date).toLocaleDateString(locale, { weekday: 'short' })}</Text></View><View style={styles.mobileDayEvents}>{dayEvents.length ? dayEvents.map((event) => <Text key={event.key} numberOfLines={1} style={[styles.mobileDayEvent, event.source === 'google' && styles.googleEventText]}>{event.allDay ? '' : event.time} {event.source === 'google' ? '● ' : ''}{eventLabel(event)}</Text>) : <Text style={styles.mobileDayEmpty}>—</Text>}</View><Text style={styles.mobileDayArrow}>›</Text></Pressable>; })}</View> : view === 'month' ? <View style={styles.monthGrid}><View style={styles.weekLabels}>{DAYS.map((day, index) => <Text key={day} style={styles.weekLabel}>{dayName(index, 'short')}</Text>)}</View><View style={styles.monthCells}>{monthDays.map((date, index) => <Pressable key={date || `blank-${index}`} disabled={!date} onPress={() => { if (date) { setSelectedDate(date); setOriginalDate(date); setNewDateTime(`${date}T10:00`); setView('day'); } }} style={[styles.monthCell, !date && styles.blankCell, date === today && styles.todayCell]}>{date ? <><Text style={styles.dayNumber}>{Number(date.slice(-2))}</Text>{events.filter((event) => event.date === date).slice(0, 3).map((event) => <Text key={event.key} numberOfLines={1} style={[styles.monthEvent, event.source === 'google' && styles.googleEventText]}>{event.allDay ? '' : event.time} {event.source === 'google' ? '● ' : ''}{eventLabel(event)}</Text>)}{events.filter((event) => event.date === date).length > 3 ? <Text style={styles.more}>{t('calendar.more', { count: events.filter((event) => event.date === date).length - 3 })}</Text> : null}</> : null}</Pressable>)}</View></View> : <>{events.length ? <View style={styles.agenda}>{events.map((event) => <View key={event.key} style={styles.agendaRow}>{view === 'week' ? <Text style={[styles.agendaDate, event.date === today && styles.agendaDateToday]}>{parseDate(event.date).toLocaleDateString(locale, { weekday: 'short', day: 'numeric' })}</Text> : null}<Pressable accessibilityRole="button" accessibilityLabel={`${event.source === 'google' ? t('calendar.googleOpenDetails') : t('common.edit')} ${eventLabel(event)} ${event.date}`} onPress={() => editEvent(event)} style={styles.eventPress}><EventCard event={event} /><Text style={styles.eventChevron}>›</Text></Pressable></View>)}</View> : <EmptyState title={t('calendar.noSessions')} body={t('calendar.noSessionsBody')} />}</>}
-    <GoogleCalendarPanel callbackStatus={params.googleCalendar} onChanged={() => setGoogleRefresh((value) => value + 1)} />
+    <GoogleCalendarPanel callbackStatus={params.googleCalendar} reconnectRequired={googleReconnectRequired} onChanged={() => setGoogleRefresh((value) => value + 1)} />
     <GoogleCalendarImportPanel events={googleEvents} students={students.records} classioEvents={classioEventsForDuplicate} onImported={() => setGoogleRefresh((value) => value + 1)} />
     {googleConnected ? <Disclosure title={t('calendar.googleHiddenTitle')} summary={t('calendar.googleHiddenSummary', { count: hiddenGoogleTotal })} style={styles.calendarDisclosure}>
       <Text style={styles.scopeHelp}>{t('calendar.googleHiddenHelp')}</Text>

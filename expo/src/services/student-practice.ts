@@ -3,7 +3,7 @@ import type { ClassioRecord } from '@/services/classio-data';
 import { extractResourceImageUrl, type PublicResource } from '@/services/public-data';
 import { invalidateStudentRecommendationFeedback } from '@/services/student-data';
 import { aggregatePracticeProgress, practiceSessionScorePct } from '@/services/student-practice-progress';
-import { canonicalChoice, canonicalTrueFalse, choiceIndex, matchesExpandedModelAnswer, normalizePracticeAnswer } from '@/services/student-practice-answer-normalization';
+import { canonicalTrueFalse, choiceOptionIndex, matchesExpandedModelAnswer, normalizePracticeAnswer } from '@/services/student-practice-answer-normalization';
 
 export type WordSearchPlacement = { word: string; coords: [number, number][] };
 export type PracticeQuestion = { prompt: string; options: string[]; answer: string; acceptedAnswers?: string[]; exerciseIndex: number; questionIndex: number; exerciseType: string; sectionTitle: string; instructions: string; sourceText: string; visualSupportUrl?: string; vocabularyBank?: string[]; grid?: string[][]; words?: string[]; placements?: WordSearchPlacement[] };
@@ -41,7 +41,6 @@ export function evaluateWritingPrompt(student: string, expected: string) {
   ] };
 }
 function displayAnswer(value: unknown) { if (Array.isArray(value)) return value.map(text).filter(Boolean).join(', '); const row = record(value); if (Object.keys(row).length) return text(row.text || row.answer || row.value || row.right || value); return text(value); }
-function matchingReference(value: unknown, count: number) { return choiceIndex(displayAnswer(value), count); }
 function stableShuffle(values: string[], seed: string) { const result = [...new Set(values.filter(Boolean))]; let state = [...seed].reduce((hash, char) => ((hash << 5) - hash + char.charCodeAt(0)) | 0, 2166136261); const random = () => { state = Math.imul(state ^ (state >>> 15), 1 | state); state ^= state + Math.imul(state ^ (state >>> 7), 61 | state); return ((state ^ (state >>> 14)) >>> 0) / 4294967296; }; for (let index = result.length - 1; index > 0; index -= 1) { const swap = Math.floor(random() * (index + 1)); [result[index], result[swap]] = [result[swap], result[index]]; } return result; }
 function normalizeWords(value: unknown) { const values = Array.isArray(value) ? value : text(value).split(','); return [...new Set(values.map((word) => text(word).replace(/^[\s\[\]"'\\]+|[\s\[\]"'\\]+$/g, '').replace(/\s+/g, '').toUpperCase()).filter(Boolean))]; }
 function wordSearchWords(value: unknown): string[] {
@@ -70,7 +69,7 @@ function answerItems(value: unknown, count: number) {
   if (count > 1 && indexed.length === count) return indexed;
   const tokens = raw.trim().split(/\s+/);
   if (count > 1 && tokens.length === count && tokens.every((item) => /^(?:[A-D]|[FVT]|true|false|verdader[oa]|fals[oa])$/i.test(item))) return tokens;
-  const lines = raw.split(/\n|;|\||,(?=\s*(?:\d+|[A-Za-z])[.):\-])/).map((item) => item.replace(/^\s*(?:answer\s*)?[A-Za-z0-9]+[.)\-:]\s*/i, '').trim()).filter(Boolean);
+  const lines = raw.split(/\n|;|\||,(?=\s*(?:\d+|[A-Za-z])[.):\-])/).map((item) => item.replace(/^\s*(?:answer\s+)?\d+[.)\-:]\s+/i, '').trim()).filter(Boolean);
   if (lines.length >= count) return lines;
   return raw.split(/\s*,\s*/).map((item) => item.trim()).filter(Boolean);
 }
@@ -98,7 +97,33 @@ function addSection(target: PracticeQuestion[], section: Record<string, unknown>
     const first = record(questions[0]); const answerWords = wordSearchWords(answers[0] || first.words || section.vocabulary_bank); const rawGrid = firstNonEmptyList(first.grid, section.grid, section.word_search_grid); const storedGrid = rawGrid.map((row) => list(row).map((letter) => text(letter).toUpperCase())); const storedPlacements = firstNonEmptyList(first.placements, section.placements).map((value) => { const item = record(value); return { word: text(item.word).replace(/\s+/g, '').toUpperCase(), coords: list(item.coords).map((coord) => list(coord).map(Number).slice(0, 2) as [number, number]) }; }).filter((item) => item.word && item.coords.length); const generated = storedGrid.length && answerWords.length && storedPlacements.length ? { grid: storedGrid, words: answerWords, placements: storedPlacements } : generateWordSearch(answerWords, `${sectionIndex}:${answerWords.join('|')}`); target.push({ prompt: text(section.instructions || section.title), options: [], answer: JSON.stringify(generated.words), exerciseIndex: sectionIndex, questionIndex: 0, exerciseType: kind, sectionTitle: text(section.title), instructions: text(section.instructions), sourceText: text(section.source_text), visualSupportUrl: extractResourceImageUrl(section.visual_support), vocabularyBank: generated.words, ...generated }); return;
   }
   const rightChoices = questions.map((question) => text(record(question).right)).filter(Boolean); const matchingOptions = kind === 'matching' ? stableShuffle(rightChoices, `${sectionIndex}:${questions.map((question) => promptFor(kind, question)).join('|')}`) : [];
-  questions.forEach((question, questionIndex) => { const inlineAnswer = record(question).answer ?? record(question).correct_answer ?? record(question).correct ?? record(question).value; const itemOptions = optionsFor(kind, question); let answer = displayAnswer(answers[questionIndex] || inlineAnswer); if (kind === 'matching') { const reference = matchingReference(answer, rightChoices.length); answer = reference >= 0 ? rightChoices[reference] : displayAnswer(record(question).right) || answer; } else if (['multiple_choice', 'vocabulary'].includes(kind) && itemOptions.length) { const reference = matchingReference(answer, itemOptions.length); if (reference >= 0) answer = itemOptions[reference]; } target.push({ prompt: promptFor(kind, question), options: matchingOptions.length ? matchingOptions : itemOptions, answer, acceptedAnswers: list(record(question).accepted_answers).map(displayAnswer).filter(Boolean).slice(0, 8), exerciseIndex: sectionIndex, questionIndex, exerciseType: kind, sectionTitle: text(section.title), instructions: text(section.instructions), sourceText: text(section.source_text || section.reading_passage), visualSupportUrl: extractResourceImageUrl(section.visual_support), vocabularyBank: list(section.vocabulary_bank).map(text).filter(Boolean) }); });
+  questions.forEach((question, questionIndex) => {
+    const item = record(question);
+    const inlineAnswer = item.answer ?? item.correct_answer ?? item.correct ?? item.value;
+    const itemOptions = optionsFor(kind, question);
+    let answer = displayAnswer(answers[questionIndex] || inlineAnswer);
+    if (kind === 'matching') {
+      const index = choiceOptionIndex(answer, rightChoices);
+      answer = index >= 0 ? rightChoices[index] : displayAnswer(item.right) || answer;
+    } else if (itemOptions.length && ['multiple_choice', 'vocabulary'].includes(kind)) {
+      const index = choiceOptionIndex(answer, itemOptions);
+      if (index >= 0) answer = itemOptions[index];
+    }
+    target.push({
+      prompt: promptFor(kind, question),
+      options: matchingOptions.length ? matchingOptions : itemOptions,
+      answer,
+      acceptedAnswers: list(item.accepted_answers).map(displayAnswer).filter(Boolean).slice(0, 8),
+      exerciseIndex: sectionIndex,
+      questionIndex,
+      exerciseType: kind,
+      sectionTitle: text(section.title),
+      instructions: text(section.instructions),
+      sourceText: text(section.source_text || section.reading_passage),
+      visualSupportUrl: extractResourceImageUrl(section.visual_support),
+      vocabularyBank: list(section.vocabulary_bank).map(text).filter(Boolean),
+    });
+  });
 }
 function worksheetQuestions(ws: Record<string, unknown>) {
   const result: PracticeQuestion[] = []; const kind = text(ws.worksheet_type);
@@ -187,8 +212,14 @@ export function gradePractice(material: PracticeMaterial, answers: Record<string
     let totalCount = 1;
     const choice = question.options.length > 0 || ['true_false', 'word_search_vocab'].includes(question.exerciseType);
     if (question.exerciseType === 'true_false') { student = canonicalTrueFalse(studentAnswer); expected = canonicalTrueFalse(question.answer); }
-    else if (question.exerciseType === 'multiple_choice') { student = canonicalChoice(studentAnswer, question.options); expected = canonicalChoice(question.answer, question.options); }
     let isCorrect = Boolean(student) && (student === expected || (question.acceptedAnswers || []).some((variant) => student === normalized(variant)));
+    if (question.options.length && question.exerciseType !== 'true_false') {
+      // Matching choices are shuffled. Positional keys were resolved against the original order in addSection.
+      const allowReference = question.exerciseType !== 'matching';
+      const selected = choiceOptionIndex(studentAnswer, question.options, allowReference);
+      isCorrect = selected >= 0 && [question.answer, ...(question.acceptedAnswers || [])]
+        .some((variant) => selected === choiceOptionIndex(variant, question.options, allowReference));
+    }
     if (question.exerciseType === 'error_correction') isCorrect = Boolean(strictCorrection(studentAnswer)) && [question.answer, ...(question.acceptedAnswers || [])].some((variant) => strictCorrection(studentAnswer) === strictCorrection(variant));
     if (options.allowExpandedModelMatch !== false && !isCorrect && !choice && ['short_answer', 'reading_comprehension', 'fill_in_blank', 'vocabulary', 'sentence_transformation'].includes(question.exerciseType)) {
       isCorrect = [question.answer, ...(question.acceptedAnswers || [])].some((variant) => matchesExpandedModelAnswer(studentAnswer, variant, question.prompt));

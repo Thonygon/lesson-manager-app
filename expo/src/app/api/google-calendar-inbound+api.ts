@@ -1,3 +1,4 @@
+import { GOOGLE_CALENDAR_RECONNECT_REQUIRED, GoogleCalendarReconnectRequired } from '@/lib/google-calendar-connection';
 import { authorizedUser, serverClient } from '@/server/google-calendar';
 import { getGoogleCalendarEvents, importGoogleCalendarEvents, listGoogleCalendars, listHiddenGoogleCalendarEvents, selectGoogleCalendars, setGoogleEventHidden, setGoogleEventStudent } from '@/server/google-calendar-inbound';
 
@@ -23,6 +24,7 @@ export async function GET(request: Request) {
     const timezone = url.searchParams.get('timezone') || 'UTC';
     return json(await getGoogleCalendarEvents(uid, start, end, timezone));
   } catch (error) {
+    if (error instanceof GoogleCalendarReconnectRequired) return json({ error: message(error), code: GOOGLE_CALENDAR_RECONNECT_REQUIRED }, 409);
     return json({ error: message(error) }, /Sign in|expired/.test(message(error)) ? 401 : /teacher account/.test(message(error)) ? 403 : /range|calendar|student|Reconnect|Choose/.test(message(error)) ? 400 : 502);
   }
 }
@@ -57,6 +59,7 @@ export async function POST(request: Request) {
     }
     return json({ error: 'Unknown Google Calendar action.' }, 400);
   } catch (error) {
+    if (error instanceof GoogleCalendarReconnectRequired) return json({ error: message(error), code: GOOGLE_CALENDAR_RECONNECT_REQUIRED }, 409);
     return json({ error: message(error) }, /Sign in|expired/.test(message(error)) ? 401 : /teacher account/.test(message(error)) ? 403 : /student|event|calendar|Choose|Reconnect|timed/.test(message(error)) ? 400 : 502);
   }
 }
