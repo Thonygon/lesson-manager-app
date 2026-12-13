@@ -7,11 +7,12 @@ import { ResourceShowcaseCard } from '@/components/resource-showcase-card';
 import { ResourceFilters } from '@/components/resource-filters';
 import { Button, EmptyState, LoadingState, Pagination, Panel, TabRail } from '@/components/ui';
 import { canonicalSubjectKey, canonicalSubjectLabel } from '@/lib/subjects';
-import { exerciseTypeLabel } from '@/lib/assignment-labels';
+import { useStudentAssignmentWorksheetTypes } from '@/hooks/use-student-assignment-worksheet-types';
+import { assignmentCardDescription } from '@/lib/assignment-labels';
 import { useAppPreferences } from '@/providers/app-preferences';
 import type { ClassioRecord } from '@/services/classio-data';
 import type { PublicResource } from '@/services/public-data';
-import { getStudentAssignmentCardImages, getStudentAssignmentWorksheetTypes, getStudentTeacherConnections, getStudentWorkspace, type StudentWorkspace } from '@/services/student-data';
+import { getStudentAssignmentCardImages, getStudentTeacherConnections, getStudentWorkspace, type StudentWorkspace } from '@/services/student-data';
 import { colors } from '@/theme';
 
 type Kind = 'worksheet' | 'exam' | 'video' | 'oral_presentation';
@@ -53,9 +54,7 @@ export default function StudentAssignmentsScreen() {
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState('');
   const [cardImages, setCardImages] = useState<Record<string, string>>({});
-  const [cardWorksheetTypes, setCardWorksheetTypes] = useState<Record<string, string>>({});
   const requestedPreviews = useRef(new Set<string>());
-  const requestedTypes = useRef(new Set<string>());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -110,6 +109,7 @@ export default function StudentAssignmentsScreen() {
   const pages = Math.max(1, Math.ceil(visible.length / 18));
   const currentPage = Math.min(page, pages);
   const shown = useMemo(() => visible.slice((currentPage - 1) * 18, currentPage * 18), [currentPage, visible]);
+  const cardWorksheetTypes = useStudentAssignmentWorksheetTypes(shown);
 
   useEffect(() => {
     const requested = requestedPreviews.current;
@@ -125,24 +125,6 @@ export default function StudentAssignmentsScreen() {
       settled = true;
       missing.forEach((row) => requested.delete(String(row.id)));
       console.warn('Student assignment card images unavailable', reason);
-    });
-    return () => { active = false; if (!settled) missing.forEach((row) => requested.delete(String(row.id))); };
-  }, [shown]);
-
-  useEffect(() => {
-    const requested = requestedTypes.current;
-    const missing = shown.filter((row) => String(row.assignment_type) === 'worksheet' && !requested.has(String(row.id)));
-    if (!missing.length) return;
-    missing.forEach((row) => requested.add(String(row.id)));
-    let active = true;
-    let settled = false;
-    void getStudentAssignmentWorksheetTypes(missing).then((types) => {
-      settled = true;
-      if (active) setCardWorksheetTypes((current) => ({ ...current, ...types }));
-    }).catch((reason) => {
-      settled = true;
-      missing.forEach((row) => requested.delete(String(row.id)));
-      console.warn('Student assignment worksheet types unavailable', reason);
     });
     return () => { active = false; if (!settled) missing.forEach((row) => requested.delete(String(row.id))); };
   }, [shown]);
@@ -171,7 +153,7 @@ export default function StudentAssignmentsScreen() {
       const openPractice = () => kind === 'oral_presentation' ? router.push({ pathname: '/oral-assignment', params: { assignmentId: id } }) : router.push({ pathname: '/student-practice', params: { kind, assignmentId: id, returnTo: 'student-assignments', ...(reviewSessionId ? { reviewSessionId } : {}) } });
       const showDetails = status === 'done' || archived;
       return <View key={id} style={styles.resourceSlot}>
-        <ResourceShowcaseCard compact item={assignmentPreview(row, kind, cardImages[id] || '', teacher, t('student.assignment'), canonicalSubjectLabel(row.subject_label || row.subject_key, t))} onPress={() => showDetails ? setSelectedId((current) => current === id ? '' : id) : openPractice()} eyebrow={draft.length ? `${t(`student.filter.${status}`)} · ${t('student.draftSaved')}` : t(`student.filter.${status}`)} description={[kind === 'worksheet' && cardWorksheetTypes[id] ? exerciseTypeLabel(cardWorksheetTypes[id], t) : '', String(row.topic || '')].filter(Boolean).join(' · ') || t('student.assignment')} />
+        <ResourceShowcaseCard compact item={assignmentPreview(row, kind, cardImages[id] || '', teacher, t('student.assignment'), canonicalSubjectLabel(row.subject_label || row.subject_key, t))} onPress={() => showDetails ? setSelectedId((current) => current === id ? '' : id) : openPractice()} eyebrow={draft.length ? `${t(`student.filter.${status}`)} · ${t('student.draftSaved')}` : t(`student.filter.${status}`)} description={assignmentCardDescription(cardWorksheetTypes[id], String(row.topic || ''), t) || t('student.assignment')} />
         {selectedId === id && showDetails ? <Panel style={styles.details}>
           <Text style={styles.detailHeading}>{t('student.details')}</Text>
           {teacher ? <Text style={styles.detailLine}>{t('student.assignmentTeacher')}: {teacher}</Text> : null}

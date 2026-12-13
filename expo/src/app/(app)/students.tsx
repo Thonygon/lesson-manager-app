@@ -26,7 +26,7 @@ import { buildTeacherObjectiveRecommendations, loadTeacherObjectiveModel, type T
 import { loadTeacherRecommendationModel, loadTeacherRecommendationResourcePool, loadTeacherRelevanceFeedback, rankTeacherResources, recordTeacherObjectiveExposures, recordTeacherRecommendationAction, recordTeacherRecommendationExposures, saveTeacherRelevanceFeedback, teacherFeedbackKey, type RecommendationModel } from '@/services/teacher-recommendations';
 import { learnedRecommendationApproved } from '@/services/recommendation-governance';
 import { getPythonAffinityModel, scorePythonResourceAffinityBatch } from '@/services/python-models';
-import { addressTeacherPracticeRequest, archiveTeacherAssignment, archiveTeacherConnection, getStudentLearningWorkspace, getTeacherConnections, respondToTeacherConnection, restoreTeacherAssignment, setTeacherProgramTopicProgress, type StudentLearningWorkspace, type TeacherConnection } from '@/services/teacher-students';
+import { addressTeacherPracticeRequest, archiveTeacherAssignment, archiveTeacherConnection, getAssignedResourceKeys, getStudentLearningWorkspace, getTeacherConnections, respondToTeacherConnection, restoreTeacherAssignment, setTeacherProgramTopicProgress, type StudentLearningWorkspace, type TeacherConnection } from '@/services/teacher-students';
 import { colors } from '@/theme';
 
 const LANGUAGE_OPTIONS = [{ value: '', key: 'language.notSet' }, { value: 'english', key: 'language.en' }, { value: 'spanish', key: 'language.es' }, { value: 'turkish', key: 'language.tr' }, { value: 'arabic', key: 'language.ar' }, { value: 'french', key: 'language.fr' }, { value: 'german', key: 'language.de' }, { value: 'italian', key: 'language.it' }, { value: 'portuguese', key: 'language.pt' }, { value: 'russian', key: 'language.ru' }, { value: 'other', key: 'language.other' }];
@@ -224,6 +224,7 @@ function LearningView({ workspace, studentName, linkedStudentId, rosterStudentId
       const detail = await getResourceDetail(resource.kind, resource.id);
       await assignResource({ resource, detail, connection: targetConnection });
       setSelectedResourceKey(''); setActionMessage(t('students.recommendationAssignedNow'));
+      await onRefresh().catch(() => undefined);
       try { await recordTeacherRecommendationAction(recommendation, studentUserId, 'resource_assigned', resource); }
       catch (telemetryError) { console.warn('Recommendation assignment signal was not recorded', telemetryError); }
       if (exposureId) {
@@ -233,7 +234,6 @@ function LearningView({ workspace, studentName, linkedStudentId, rosterStudentId
           if (data.user) { const { error } = await client.from('resource_exposure_events').insert({ exposure_id: exposureId, event_type: 'assigned', teacher_id: data.user.id, student_id: studentUserId, viewer_user_id: data.user.id, idempotency_key: `assigned:${exposureId}:${resource.kind}:${resource.id}` }); if (error) throw error; }
         } catch (telemetryError) { console.warn('Assignment exposure signal was not recorded', telemetryError); }
       }
-      await onRefresh().catch(() => undefined);
     } catch (error) { setActionMessage(error instanceof Error && (error.message === 'resources.alreadyAssigned' || error.message === 'resources.assignmentContentUnavailable') ? t(error.message) : error && typeof error === 'object' && 'code' in error && error.code === '23505' ? t('resources.alreadyAssigned') : error instanceof Error ? error.message : t('students.recommendationAssignFailed')); }
     finally { setResourceActionBusy(false); }
   };
@@ -290,7 +290,7 @@ function LearningView({ workspace, studentName, linkedStudentId, rosterStudentId
   const addressPractice = async (assignmentId: string, topicId: string) => { const key = `${assignmentId}:${topicId}`; setProgramBusy(key); setActionMessage(''); try { await addressTeacherPracticeRequest(assignmentId, topicId); setActionMessage(t('students.practiceAddressed')); await onRefresh(); } catch (reason) { setActionMessage(reason instanceof Error ? reason.message : t('students.topicUpdateFailed')); } finally { setProgramBusy(''); } };
   const filteredPrograms = workspace.programs.filter(inLearningSubject); const programPages = Math.max(1, filteredPrograms.length); const currentProgramPage = Math.min(programPage, programPages); const pagedPrograms = filteredPrograms.slice(currentProgramPage - 1, currentProgramPage);
   const filteredRecommendations = recommendations.filter((item) => learningSubject === '__all__' || canonicalSubjectKey(item.subject) === canonicalSubjectKey(learningSubject));
-  const assignedResourceKeys = new Set(workspace.assignments.filter((row) => String(row.status || '') !== 'archived' && row.source_record_id).map((row) => `${({ lesson_plan_topic: 'plan', lesson_plan: 'plan', plan: 'plan', worksheet: 'worksheet', exam: 'exam', video: 'video' } as Record<string, string>)[String(row.assignment_type || row.source_type)] || String(row.assignment_type || row.source_type)}:${String(row.source_record_id)}`));
+  const assignedResourceKeys = getAssignedResourceKeys(workspace.assignments);
   const doneResourceKeys = new Set((workspace.proactiveCompletedResources || []).map((row) => `${row.kind}:${row.id}`));
   return <>
     <View style={styles.metrics}><Panel style={styles.metric}><Text style={styles.metricValue}>{workspace.assignments.length}</Text><Text style={styles.metricLabel}>{t('students.assignmentsMetric')}</Text></Panel><Panel style={styles.metric}><Text style={styles.metricValue}>{workspace.assignments.filter((row) => !['completed', 'graded', 'archived'].includes(String(row.status || 'assigned'))).length}</Text><Text style={styles.metricLabel}>{t('assignmentLabels.pendingAssignments')}</Text></Panel><Panel style={styles.metric}><Text style={styles.metricValue}>{workspace.programs.length}</Text><Text style={styles.metricLabel}>{t('students.programsMetric')}</Text></Panel><Panel style={styles.metric}><Text style={styles.metricValue}>{workspace.reviews.filter((row) => String(row.status) === 'requested').length}</Text><Text style={styles.metricLabel}>{t('students.reviewsMetric')}</Text></Panel></View>

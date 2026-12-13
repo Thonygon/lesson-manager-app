@@ -7,6 +7,8 @@ import { BackLink } from '@/components/back-link';
 import { AppShell } from '@/components/app-shell';
 import { ResourceShowcaseCard } from '@/components/resource-showcase-card';
 import { Button, EmptyState, HelpIcon, LoadingState, Panel } from '@/components/ui';
+import { useStudentAssignmentWorksheetTypes } from '@/hooks/use-student-assignment-worksheet-types';
+import { assignmentCardDescription } from '@/lib/assignment-labels';
 import { canonicalSubjectKey } from '@/lib/subjects';
 import { useAppPreferences } from '@/providers/app-preferences';
 import type { ClassioRecord } from '@/services/classio-data';
@@ -102,6 +104,7 @@ export default function StudentLessonTopicScreen() {
     const seen = new Set<string>();
     return [...speaking, ...matches].filter((row) => { const key = `${text(row.assignment_type)}:${text(row.source_record_id || row.id)}`; if (seen.has(key)) return false; seen.add(key); return true; });
   }, [assignment, workspace]);
+  const cardWorksheetTypes = useStudentAssignmentWorksheetTypes(assignedResources);
   useEffect(() => {
     const groups = new Map<PublicResourceKind, PublicResource[]>();
     recommendations.filter((resource) => resource.kind !== 'video' && !resource.imageUrl).forEach((resource) => {
@@ -132,12 +135,12 @@ export default function StudentLessonTopicScreen() {
       {assignedResources.length ? <View style={styles.resourceSection}><Text style={styles.resourcesTitle}>{t('student.lessonTopic.teacherTasks')}</Text><View style={styles.grid}>{assignedResources.map((row) => {
         const kind = text(row.assignment_type) as PublicResourceKind;
         const item: PublicResource = { id: text(row.id), kind, title: text(row.title), subject: text(row.subject_label || row.subject_key), topic: text(row.topic), stage: '', level: '', author: '', description: text(row.teacher_note), imageUrl: '', createdAt: text(row.created_at), raw: row };
-        return <ResourceShowcaseCard key={`assigned:${row.id}`} item={item} eyebrow={t('student.assignment')} description={text(row.teacher_note || row.topic)} onPress={() => {
+        return <ResourceShowcaseCard key={`assigned:${row.id}`} item={item} eyebrow={t('student.assignment')} description={assignmentCardDescription(cardWorksheetTypes[text(row.id)], text(row.teacher_note || row.topic), t)} onPress={() => {
           const params = { assignmentId: text(row.id), returnTo: 'student-lesson-topic', topicAssignmentId: text(assignment.id), topicReturnTo: returnTo || '', topicPage: topicPage || '1' };
           router.push({ pathname: kind === 'oral_presentation' ? '/oral-assignment' : '/student-practice', params });
         }} />;
       })}</View></View> : null}
-      {recommendations.length ? <View style={styles.resourceSection}><View style={styles.resourcesTitleWithHelp}><Text style={styles.resourcesTitle}>{t('student.lessonTopic.recommended')}</Text><HelpIcon title={t('transparency.howRecommendationsWork')}>{[t('transparency.studentScope'), t('transparency.studentChallenge')].join('\n\n')}</HelpIcon></View><Text style={styles.resourcesHint}>{t('student.lessonTopic.resourcesHint')}</Text><View style={styles.grid}>{recommendations.map((resource) => <ResourceShowcaseCard key={`${resource.kind}:${resource.id}`} item={resource} eyebrow={t('student.forYou')} description={resource.topic || resource.description || t('resources.noDescription')} onPress={() => { void logStudentRecommendationOpen({ ...resource, learningProgramTopicId: Number(assignment.learning_program_topic_id) || undefined }, 'student_lesson_topic').catch((reason) => console.warn('Lesson topic recommendation open failed', reason)); router.push({ pathname: '/student-practice', params: { kind: resource.kind, resourceId: resource.id, returnTo: 'student-lesson-topic', topicAssignmentId: assignmentId, topicReturnTo: returnTo || '' } }); }} />)}</View></View> : null}
+      {recommendations.length ? <View style={styles.resourceSection}><View style={styles.resourcesTitleWithHelp}><Text style={styles.resourcesTitle}>{t('student.lessonTopic.recommended')}</Text><HelpIcon title={t('transparency.howRecommendationsWork')}>{[t('transparency.studentScope'), t('transparency.studentChallenge')].join('\n\n')}</HelpIcon></View><Text style={styles.resourcesHint}>{t('student.lessonTopic.resourcesHint')}</Text><View style={styles.grid}>{recommendations.map((resource) => <ResourceShowcaseCard key={`${resource.kind}:${resource.id}`} item={resource} eyebrow={t('student.forYou')} description={assignmentCardDescription(resource.kind === 'worksheet' ? resource.raw.worksheet_type : '', resource.topic || resource.description, t) || t('resources.noDescription')} onPress={() => { void logStudentRecommendationOpen({ ...resource, learningProgramTopicId: Number(assignment.learning_program_topic_id) || undefined }, 'student_lesson_topic').catch((reason) => console.warn('Lesson topic recommendation open failed', reason)); router.push({ pathname: '/student-practice', params: { kind: resource.kind, resourceId: resource.id, returnTo: 'student-lesson-topic', topicAssignmentId: assignmentId, topicReturnTo: returnTo || '' } }); }} />)}</View></View> : null}
       {resourcesError ? <EmptyState title={t('student.loadFailed')} body={resourcesError} /> : null}
       {!resourcesLoading && !resourcesError && !assignedResources.length && !recommendations.length ? <Text style={styles.caption}>{t('student.lessonTopic.noResources')}</Text> : null}
     </View> : null}

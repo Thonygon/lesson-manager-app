@@ -13,7 +13,8 @@ import { useAppPreferences } from '@/providers/app-preferences';
 import { colors } from '@/theme';
 import { oralDocumentIssues, oralExerciseLabel, oralExercises, oralFamily, oralTemplateAvailable, type OralDocument } from '@/shared/oral-presentation';
 import { generateMaterial, getPersonalizationStudents, getSmartToolPrograms, getSmartToolProgramTopics, saveGeneratedMaterial, setGeneratedMaterialVisibility, updateGeneratedMaterial, type GeneratedMaterial, type PersonalizationStudent, type SmartToolInput, type SmartToolProgram, type SmartToolProgramTopic, GenerationReuseError } from '@/services/smart-tools';
-import { canonicalSubjectKey } from '@/lib/subjects';
+import { learnerStageLabel } from '@/lib/learner-stages';
+import { canonicalSubjectKey, canonicalSubjectLabel } from '@/lib/subjects';
 import { generateLessonPlanCover } from '@/services/resource-library';
 
 const SUBJECTS = ['English', 'Spanish', 'Turkish', 'Mathematics', 'Science', 'Music', 'Study skills', 'Other'];
@@ -182,6 +183,17 @@ export default function OralPresentationsScreen() {
     catch (reason) { setMessageTone('error'); setMessage(reason instanceof Error ? reason.message : t('smart.visibilityFailed')); }
     finally { setBusy(false); }
   }
+  const subjectLabel = (value: string) => canonicalSubjectLabel(value, t);
+  const stageLabel = (value: string) => learnerStageLabel(value, t);
+  const levelLabel = (value: string) => {
+    const key = `smart.option.${value.toLowerCase()}`;
+    const label = t(key);
+    return label === key ? value : label;
+  };
+  const nativeLanguage = selectedStudent?.nativeLanguage || '';
+  const nativeLanguageCode = { english: 'en', spanish: 'es', turkish: 'tr', en: 'en', es: 'es', tr: 'tr' }[nativeLanguage.toLowerCase() as 'en' | 'es' | 'tr' | 'english' | 'spanish' | 'turkish'];
+  const generationLabel = mode === 'ai' ? t('smart.option.ai') : t('oral.template');
+
   return <AppShell title={t('smart.title')} eyebrow={t('smart.eyebrow')}>
     {params.programId && params.programTopicId ? <BackLink label={t('smart.backToProgram')} onPress={() => router.push({ pathname: '/resources', params: { kind: 'program', scope: 'mine', resourceId: params.programId } })} /> : null}
     <Text style={styles.intro}>{t('smart.intro')}</Text>
@@ -190,19 +202,19 @@ export default function OralPresentationsScreen() {
       <Panel style={styles.builder}>
         <Text style={styles.sectionTitle}>{t('smart.build', { tool: t('oral.title').toLocaleLowerCase(language) })}</Text>
         <Text style={styles.sectionBody}>{t('oral.createHelp')}</Text>
-        <Disclosure title={t('smart.generationSetup')} summary={`${mode === 'ai' ? 'AI' : t('oral.template')} · ${selectedStudent?.name || t('smart.noStudent')}`} headerAction={<HelpIcon title={t('smart.generationDataTitle')}>{t('smart.generationDataHelp')}</HelpIcon>} defaultOpen>
+        <Disclosure title={t('smart.generationSetup')} summary={`${generationLabel} · ${selectedStudent?.name || t('smart.noStudent')}`} headerAction={<HelpIcon title={t('smart.generationDataTitle')}>{t('smart.generationDataHelp')}</HelpIcon>} defaultOpen>
           <View style={styles.fields}>
-            <View style={styles.fieldCell}><Text style={styles.label}>{t('smart.generationMode')}</Text><SelectField label={t('smart.generationMode')} value={mode} options={[{ value: 'ai', label: 'AI' }, { value: 'template', label: t('oral.template') }]} onChange={setMode} /></View>
+            <View style={styles.fieldCell}><Text style={styles.label}>{t('smart.generationMode')}</Text><SelectField label={t('smart.generationMode')} value={mode} options={[{ value: 'ai', label: t('smart.option.ai') }, { value: 'template', label: t('oral.template') }]} onChange={setMode} /></View>
             <View style={styles.fieldCell}><Text style={styles.label}>{t('smart.selectedStudent')}</Text><SelectField label={t('smart.selectedStudent')} value={selectedStudentId} options={[{ value: '', label: t('smart.noStudent') }, ...students.map((student) => ({ value: student.id, label: student.name }))]} onChange={setSelectedStudentId} /></View>
-            {selectedStudent?.nativeLanguage ? <View style={styles.fieldCell}><Text style={styles.label}>{t('smart.nativeLanguage')}</Text><Field editable={false} value={selectedStudent.nativeLanguage} /></View> : null}
+            {selectedStudent?.nativeLanguage ? <View style={styles.fieldCell}><Text style={styles.label}>{t('smart.nativeLanguage')}</Text><Field editable={false} value={nativeLanguageCode ? t(`language.${nativeLanguageCode}`) : nativeLanguage} /></View> : null}
           </View>
         </Disclosure>
-        <Disclosure title={t('smart.learningContext')} summary={`${subject} · ${stage} · ${level}`} defaultOpen>
+        <Disclosure title={t('smart.learningContext')} summary={`${subject === 'Other' && customSubject.trim() ? customSubject.trim() : subjectLabel(subject)} · ${stageLabel(stage)} · ${levelLabel(level)}`} defaultOpen>
           <View style={styles.fields}>
-            <View style={styles.fieldCell}><Text style={styles.label}>{t('smart.subject')}</Text><SelectField label={t('smart.subject')} value={subject} options={SUBJECTS.map((value) => ({ value, label: value }))} onChange={(value) => { setSubject(value); setExerciseType(oralExercises(oralFamily(value))[0]); clearProgramSelection(); }} /></View>
+            <View style={styles.fieldCell}><Text style={styles.label}>{t('smart.subject')}</Text><SelectField label={t('smart.subject')} value={subject} options={SUBJECTS.map((value) => ({ value, label: subjectLabel(value) }))} onChange={(value) => { setSubject(value); setExerciseType(oralExercises(oralFamily(value))[0]); clearProgramSelection(); }} /></View>
             {subject === 'Other' ? <View style={styles.fieldCell}><Text style={styles.label}>{t('smart.customSubject')}</Text><Field value={customSubject} onChangeText={(value) => { setCustomSubject(value); clearProgramSelection(); }} maxLength={120} /></View> : null}
-            <View style={styles.fieldCell}><Text style={styles.label}>{t('smart.stage')}</Text><SelectField label={t('smart.stage')} value={stage} options={STAGES.map((value) => ({ value, label: value }))} onChange={(value) => { setStage(value); clearProgramSelection(); }} /></View>
-            <View style={styles.fieldCell}><Text style={styles.label}>{t('smart.level')}</Text><SelectField label={t('smart.level')} value={level} options={LEVELS.map((value) => ({ value, label: value }))} onChange={(value) => { setLevel(value); clearProgramSelection(); }} /></View>
+            <View style={styles.fieldCell}><Text style={styles.label}>{t('smart.stage')}</Text><SelectField label={t('smart.stage')} value={stage} options={STAGES.map((value) => ({ value, label: stageLabel(value) }))} onChange={(value) => { setStage(value); clearProgramSelection(); }} /></View>
+            <View style={styles.fieldCell}><Text style={styles.label}>{t('smart.level')}</Text><SelectField label={t('smart.level')} value={level} options={LEVELS.map((value) => ({ value, label: levelLabel(value) }))} onChange={(value) => { setLevel(value); clearProgramSelection(); }} /></View>
             <View style={styles.fieldCell}><Text style={styles.label}>{t('oral.studentLanguage')}</Text><SelectField label={t('oral.studentLanguage')} value={studentLanguage} options={LANGUAGES.map((value) => ({ value, label: t(`language.${value}`) }))} onChange={(value) => setStudentLanguage(value as typeof studentLanguage)} /></View>
             <View style={styles.fieldCell}><Text style={styles.label}>{t('oral.teacherLanguage')}</Text><SelectField label={t('oral.teacherLanguage')} value={teacherLanguage} options={LANGUAGES.map((value) => ({ value, label: t(`language.${value}`) }))} onChange={(value) => setTeacherLanguage(value as typeof teacherLanguage)} /></View>
           </View>
@@ -234,7 +246,7 @@ export default function OralPresentationsScreen() {
             <Button secondary disabled={exporting} onPress={() => void exportDocument('docx', 'teacher')}>{t('common.downloadTeacherWord')}</Button>
             {savedId ? <Button secondary disabled={busy || (visibility !== 'public' && document?.exercise_type === 'picture_description' && (picturePending || !document.picture?.image_data_url))} onPress={() => void changeVisibility()}>{t(visibility === 'public' ? 'resources.makePrivate' : 'resources.makePublic')}</Button> : null}
             {savedId && document.exercise_type !== 'picture_description' ? <Button secondary disabled={busy || picturePending} onPress={() => void generateCover()}>{t(document.cover_image?.image_data_url ? 'planView.regenerateImage' : 'planView.generateImage')}</Button> : null}
-            {savedId ? <Button secondary onPress={() => router.push({ pathname: '/resources', params: { kind: 'oral_presentation', scope: 'mine', resourceId: savedId, from: 'smart-tools', tool: 'oral_presentation', returnNonce: String(Date.now()) } })}>{t('smart.openSavedProgram')}</Button> : null}
+            {savedId ? <Button secondary onPress={() => router.push({ pathname: '/resources', params: { kind: 'oral_presentation', scope: 'mine', resourceId: savedId, from: 'smart-tools', tool: 'oral_presentation', returnNonce: String(Date.now()) } })}>{t('oral.openSaved')}</Button> : null}
             {savedId && document.exercise_type === 'picture_description' ? <Button secondary disabled={busy} onPress={() => void retryPicture()}>{t(picturePending ? 'oral.retryPicture' : 'planView.regenerateImage')}</Button> : null}
             {savedId && !picturePending ? <Button onPress={() => router.push({ pathname: '/resources', params: { kind: 'oral_presentation', scope: 'mine', resourceId: savedId, assign: '1', from: 'smart-tools', tool: 'oral_presentation', returnNonce: String(Date.now()) } })}>{t('resources.assignToStudent')}</Button> : !savedId ? <Button disabled={busy} onPress={() => void save()}>{t('smart.retrySave')}</Button> : null}
           </View>

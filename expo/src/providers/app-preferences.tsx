@@ -438,6 +438,19 @@ Object.assign(tr, { 'students.recommendationGroup.plan': 'Ders planları', 'stud
 Object.assign(en, { 'smart.aiFallback': 'AI could not produce a complete plan. Classio prepared a template instead; review it before saving.' });
 Object.assign(es, { 'smart.aiFallback': 'La IA no pudo crear un plan completo. Classio preparó una plantilla; revísala antes de guardarla.' });
 Object.assign(tr, { 'smart.aiFallback': 'Yapay zekâ eksiksiz bir plan oluşturamadı. Classio bunun yerine bir şablon hazırladı; kaydetmeden önce inceleyin.' });
+Object.assign(en, {
+  'resources.archiveTab': 'Archive', 'resources.bulkDeleteWarning': 'Permanently delete the selected resources ({count})? This cannot be undone.',
+  'resources.bulkDeleteSuccess': 'Resources permanently deleted ({count}).', 'resources.bulkDeletePartial': 'Deleted {count}. Could not delete {failed}. The remaining selection starts with {names}.', 'resources.deleteFailed': 'The resource could not be deleted.',
+});
+Object.assign(es, {
+  'resources.archiveTab': 'Archivo', 'resources.bulkDeleteWarning': '¿Eliminar definitivamente los recursos seleccionados ({count})? Esta acción es irreversible.',
+  'resources.bulkDeleteSuccess': 'Recursos eliminados definitivamente ({count}).', 'resources.bulkDeletePartial': 'Se eliminaron {count} recursos y falló la eliminación de {failed}. Los primeros recursos pendientes son {names}.', 'resources.deleteFailed': 'No se pudo eliminar el recurso.',
+});
+Object.assign(tr, {
+  'resources.archiveTab': 'Arşiv', 'resources.bulkDeleteWarning': 'Seçili kaynaklar ({count}) kalıcı olarak silinsin mi? Bu işlem geri alınamaz.',
+  'resources.bulkDeleteSuccess': 'Kaynaklar kalıcı olarak silindi ({count}).', 'resources.bulkDeletePartial': '{count} kaynak silindi, {failed} kaynak silinemedi. Seçili kalan ilk kaynaklar {names}.', 'resources.deleteFailed': 'Kaynak silinemedi.',
+});
+
 Object.assign(en, oralTranslations.en);
 Object.assign(es, oralTranslations.es);
 Object.assign(tr, oralTranslations.tr);
@@ -876,7 +889,7 @@ Object.assign(en, educationTranslations.en);
 Object.assign(es, educationTranslations.es);
 Object.assign(tr, educationTranslations.tr);
 Object.assign(en, {
-  'admin.area.accounts': 'Accounts', 'admin.openAccounts': 'Open accounts', 'admin.openAccount': 'Open account', 'admin.backToAccounts': '← All accounts', 'admin.searchAccounts': 'Search name, email or account ID…',
+  'admin.area.accounts': 'Accounts', 'admin.openAccounts': 'Open accounts', 'admin.openAccount': 'Open account', 'admin.backToAccounts': 'All accounts', 'admin.searchAccounts': 'Search name, email or account ID…',
   'admin.createDefaults': 'New accounts start with active access. The selected plan determines the initial subscription status: Free for the free plan, active for other plans. Active does not confirm payment. Change these settings later from the account card.',
   'admin.accountFieldsHelp': 'Role identifies the user. Teaching and student access select available workspaces. Plan sets entitlements and limits; subscription status records the commercial lifecycle. Account status is an administrative record; it does not revoke an existing sign-in session.',
   'admin.platformAdmins': 'Platform administrators', 'admin.adminStaffRoleHelp': 'Administrator access comes from the account role. Developer and data scientist are separate staff assignments.',
@@ -884,7 +897,7 @@ Object.assign(en, {
   'admin.featureEnabled': 'Included in plan', 'admin.featureDisabled': 'Not included', 'admin.limit.ai_generations': 'Smart Tool resources per month',
 });
 Object.assign(es, {
-  'admin.area.accounts': 'Cuentas', 'admin.openAccounts': 'Abrir cuentas', 'admin.openAccount': 'Abrir cuenta', 'admin.backToAccounts': '← Todas las cuentas', 'admin.searchAccounts': 'Buscar nombre, correo o ID de cuenta…',
+  'admin.area.accounts': 'Cuentas', 'admin.openAccounts': 'Abrir cuentas', 'admin.openAccount': 'Abrir cuenta', 'admin.backToAccounts': 'Todas las cuentas', 'admin.searchAccounts': 'Buscar nombre, correo o ID de cuenta…',
   'admin.createDefaults': 'Las cuentas nuevas comienzan con acceso activo. El plan determina el estado inicial de suscripción: Gratis para el plan gratuito y Activo para los demás. Activo no acredita un pago. Después puedes cambiar estos ajustes desde la cuenta.',
   'admin.accountFieldsHelp': 'El rol identifica al usuario. Los accesos docente y estudiante determinan los espacios disponibles. El plan define funciones y límites; el estado de suscripción registra el ciclo comercial. El estado de cuenta es un registro administrativo y no revoca una sesión ya iniciada.',
   'admin.platformAdmins': 'Administradores de la plataforma', 'admin.adminStaffRoleHelp': 'El acceso de administrador procede del rol de la cuenta. Desarrollador y científico de datos son asignaciones de personal independientes.',
@@ -892,7 +905,7 @@ Object.assign(es, {
   'admin.featureEnabled': 'Incluida en el plan', 'admin.featureDisabled': 'No incluida', 'admin.limit.ai_generations': 'Recursos Smart Tools al mes',
 });
 Object.assign(tr, {
-  'admin.area.accounts': 'Hesaplar', 'admin.openAccounts': 'Hesapları aç', 'admin.openAccount': 'Hesabı aç', 'admin.backToAccounts': '← Tüm hesaplar', 'admin.searchAccounts': 'Ad, e-posta veya hesap kimliği ara…',
+  'admin.area.accounts': 'Hesaplar', 'admin.openAccounts': 'Hesapları aç', 'admin.openAccount': 'Hesabı aç', 'admin.backToAccounts': 'Tüm hesaplar', 'admin.searchAccounts': 'Ad, e-posta veya hesap kimliği ara…',
   'admin.createDefaults': 'Yeni hesaplar etkin erişimle başlar. Plan ilk abonelik durumunu belirler: ücretsiz plan için Ücretsiz, diğerleri için Etkin. Etkin, ödeme yapıldığını kanıtlamaz. Bu ayarları daha sonra hesap kartından değiştirebilirsiniz.',
   'admin.accountFieldsHelp': 'Rol kullanıcıyı tanımlar. Öğretmen ve öğrenci erişimi kullanılabilir alanları belirler. Plan hakları ve sınırları belirler; abonelik durumu ticari süreci kaydeder. Hesap durumu yönetim kaydıdır ve mevcut oturumu sonlandırmaz.',
   'admin.platformAdmins': 'Platform yöneticileri', 'admin.adminStaffRoleHelp': 'Yönetici erişimi hesap rolünden gelir. Geliştirici ve veri bilimci ayrı personel atamalarıdır.',

@@ -9,3 +9,7 @@ export function exerciseTypeLabel(value: unknown, t: (key: string) => string) {
   const student = `student.exercise.${code}`;
   return t(student) !== student ? t(student) : code.replaceAll('_', ' ');
 }
+
+export function assignmentCardDescription(worksheetType: unknown, context: string, t: (key: string) => string) {
+  return [worksheetType ? exerciseTypeLabel(worksheetType, t) : '', context].filter(Boolean).join(' · ');
+}

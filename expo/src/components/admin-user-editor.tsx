@@ -5,6 +5,7 @@ import { ActionFeedback, Button, Field, LoadingState, Panel, Pagination } from '
 import { AdminSelectField as SelectField } from '@/components/admin-select-field';
 import { AdminAccountResetPanel } from '@/components/admin-account-reset-panel';
 import { AdminConsumptionPanel } from '@/components/admin-consumption-panel';
+import { BackLink } from '@/components/back-link';
 import { dateLabel, KpiGrid } from '@/components/workspace-ui';
 import { useAppPreferences } from '@/providers/app-preferences';
 import { performAdminAction } from '@/services/admin-actions';
@@ -107,7 +108,7 @@ export function AdminUserEditor({ profiles, plans, staffRoles, reload }: { profi
     }
   };
   if (userId) return <View style={styles.stack}>
-    <View><Button secondary onPress={() => { setUserId(''); setRemoteAccount(null); setRemoteError(''); }}>{t('admin.backToAccounts')}</Button></View>
+    <BackLink label={t('admin.backToAccounts')} onPress={() => { setUserId(''); setRemoteAccount(null); setRemoteError(''); }} />
     {selected ? <Editor key={userId} row={selected} plans={plans} staffRoles={remoteAccount ? remoteStaff : staffRoles} reload={reloadSelected} /> : remoteError ? <Text style={styles.help}>{remoteError}</Text> : <LoadingState />}
   </View>;
   return <View style={styles.stack}>

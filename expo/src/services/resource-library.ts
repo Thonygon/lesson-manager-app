@@ -353,9 +353,16 @@ export async function updateResourceMetadata(kind: PublicResourceKind, id: strin
   const { error } = await client.from(DEFINITIONS[kind].table).update(payload).eq('id', id).eq('user_id', userData.user.id); if (error) throw error;
 }
 
-export async function deleteResourcePermanently(kind: PublicResourceKind, id: string) {
+export async function deleteResourcePermanently(kind: PublicResourceKind, id: string, { archivedOnly = false } = {}) {
   const client = requireSupabase(); const { data: userData, error: userError } = await client.auth.getUser(); if (userError || !userData.user) throw userError ?? new Error('Your session has expired.');
-  const { error } = await client.from(DEFINITIONS[kind].table).delete().eq('id', id).eq('user_id', userData.user.id); if (error) throw error;
+  const deletion = client.from(DEFINITIONS[kind].table).delete().eq('id', id).eq('user_id', userData.user.id);
+  if (archivedOnly) {
+    const { data, error } = await deletion.eq('status', 'archived').select('id').maybeSingle();
+    if (error || !data) throw error ?? new Error('The archived resource is unavailable.');
+  } else {
+    const { error } = await deletion;
+    if (error) throw error;
+  }
 }
 
 export { youtubeVideoId };

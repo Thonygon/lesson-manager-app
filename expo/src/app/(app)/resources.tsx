@@ -38,10 +38,13 @@ const KINDS: Record<PublicResourceKind, { label: string; icon: string; accent: s
   video: { label: 'resources.videos', icon: '🎬', accent: colors.pink, tint: colors.pinkSoft },
 };
 type ResourceViewKind = PublicResourceKind | 'professional';
+type SharedResourceFacet = 'subject' | 'stage' | 'level';
+const DEFAULT_COMMUNITY_FILTERS = { subtype: 'All types', source: 'All sources' };
+type CommunityFilters = typeof DEFAULT_COMMUNITY_FILTERS;
 // Retain the professional library and builders for a later release.
 const PROFESSIONAL_EXPO_ENABLED = false;
 const SCOPES: { key: ResourceScope; label: string; description: string }[] = [
-  { key: 'mine', label: 'resources.myLibrary', description: 'resources.myLibraryDescription' }, { key: 'community', label: 'resources.community', description: 'resources.communityDescription' }, { key: 'archive', label: 'resources.archive', description: 'resources.archiveDescription' },
+  { key: 'mine', label: 'resources.myLibrary', description: 'resources.myLibraryDescription' }, { key: 'community', label: 'resources.community', description: 'resources.communityDescription' }, { key: 'archive', label: 'resources.archiveTab', description: 'resources.archiveDescription' },
 ];
 const PROGRAM_STAGES = ['early_primary', 'upper_primary', 'lower_secondary', 'upper_secondary', 'adult_stage'];
 const LANGUAGE_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
@@ -66,6 +69,11 @@ function labelize(key: string) { return key.replaceAll('_', ' ').replace(/\b\w/g
 function resourceLabel(value: string, t: (key: string) => string) { const code = value.trim().toLowerCase().replace(/[ -]+/g, '_'); for (const key of [`resources.term.${code}`, `student.exercise.${code}`]) { const translated = t(key); if (translated !== key) return translated; } return /^[a-z][a-z0-9_]+$/i.test(value) ? labelize(value) : value; }
 function resourceValue(value: unknown, t: (key: string) => string) { if (typeof value === 'boolean') return t(value ? 'resources.yes' : 'resources.no'); if (typeof value !== 'string') return primitive(value); const code = value.trim(); if (!/^[a-z][a-z0-9_]*$/i.test(code)) return value; for (const key of [`resources.term.${code.toLowerCase()}`, `student.exercise.${code.toLowerCase()}`]) { const translated = t(key); if (translated !== key) return translated; } return code.includes('_') ? labelize(code) : value; }
 function normalizeFacet(value: unknown) { return String(value ?? '').trim().toLocaleLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' '); }
+function sharedFacetKey(facet: SharedResourceFacet, value: string) {
+  if (facet === 'subject') return canonicalSubjectKey(value);
+  if (facet === 'stage') return canonicalLearnerStageKey(value);
+  return normalizeFacet(value).replace(/^(beginner|intermediate|advanced) band$/, '$1');
+}
 function primitive(value: unknown) { if (typeof value === 'boolean') return value ? 'Yes' : 'No'; if (value === null || value === undefined) return ''; return String(value); }
 function today() { return new Date().toISOString().slice(0, 10); }
 function youtubeId(value: string) { return value.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?v=|embed\/|shorts\/))([A-Za-z0-9_-]{6,})/i)?.[1] || ''; }
@@ -161,7 +169,12 @@ export default function ResourcesScreen() {
   const [resources, setResources] = useState<PublicResource[]>([]); const [unavailable, setUnavailable] = useState<PublicResourceKind[]>([]); const [loading, setLoading] = useState(true); const [error, setError] = useState('');
   const [savedKeys, setSavedKeys] = useState<string[]>([]); const [savedOnly, setSavedOnly] = useState(false); const [savingPublic, setSavingPublic] = useState(false);
   const handoffAttempted = useRef('');
-  const [query, setQuery] = useState(''); const [subject, setSubject] = useState('All subjects'); const [stage, setStage] = useState('All stages'); const [level, setLevel] = useState('All levels'); const [resourceSubtype, setResourceSubtype] = useState('All types'); const [resourceSource, setResourceSource] = useState('All sources'); const [page, setPage] = useState(1);
+  const [query, setQuery] = useState('');
+  const [subject, setSubject] = useState('All subjects');
+  const [stage, setStage] = useState('All stages');
+  const [level, setLevel] = useState('All levels');
+  const [communityFilters, setCommunityFilters] = useState<Partial<Record<ResourceViewKind, CommunityFilters>>>({});
+  const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<PublicResource | null>(null); const [detail, setDetail] = useState<Record<string, unknown> | null>(null); const [detailLoading, setDetailLoading] = useState(false); const [message, setMessage] = useState(''); const [messageTone, setMessageTone] = useState<'success' | 'error'>('error'); const [previewVariant, setPreviewVariant] = useState<'student' | 'teacher' | 'answers'>('student');
   const [refinePrompt, setRefinePrompt] = useState(''); const [refining, setRefining] = useState(false); const [refinedContent, setRefinedContent] = useState<Record<string, unknown> | null>(null); const [refinedRevision, setRefinedRevision] = useState(0);
   const [contentDraftDirty, setContentDraftDirty] = useState(false);
@@ -172,6 +185,8 @@ export default function ResourcesScreen() {
   const [coverImageLoading, setCoverImageLoading] = useState(false);
   const [coverImageError, setCoverImageError] = useState(false);
   const [chosenIds, setChosenIds] = useState<string[]>([]); const [groupOpen, setGroupOpen] = useState(false); const [visibilityOpen, setVisibilityOpen] = useState(false); const [bulkAssignOpen, setBulkAssignOpen] = useState(false); const [bulkBusy, setBulkBusy] = useState(false); const [shareOpen, setShareOpen] = useState(false);
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
+  const bulkDeleteInFlight = useRef(false);
   const [oralAuthorizationAcknowledged, setOralAuthorizationAcknowledged] = useState(false);
   const [connections, setConnections] = useState<TeacherConnection[]>([]); const [programTargets, setProgramTargets] = useState<TeacherConnection[]>([]); const [showAssign, setShowAssign] = useState(false); const [connectionIds, setConnectionIds] = useState<string[]>([]); const [dueDate, setDueDate] = useState(''); const [teacherNote, setTeacherNote] = useState(''); const [assigning, setAssigning] = useState(false); const [assignmentFailures, setAssignmentFailures] = useState<string[]>([]); const [showEdit, setShowEdit] = useState(false); const [showContentEdit, setShowContentEdit] = useState(false); const [savingContent, setSavingContent] = useState(false); const [editTitle, setEditTitle] = useState(''); const [editTopic, setEditTopic] = useState(''); const [editSubject, setEditSubject] = useState(''); const [editStage, setEditStage] = useState(''); const [editLevel, setEditLevel] = useState(''); const [confirmDelete, setConfirmDelete] = useState(false);
   const hydratedImages = useRef(new Set<string>());
@@ -190,15 +205,61 @@ export default function ResourcesScreen() {
   useEffect(() => { if (scope !== 'community') return; void getSavedPublicResources().then((rows) => setSavedKeys(rows.map((row) => `${row.resource_kind}:${row.resource_id}`))).catch(() => setSavedKeys([])); }, [scope]);
   useFocusEffect(useCallback(() => { let active = true; void Promise.all([getTeacherConnections(), getProgramAssignmentTargets()]).then(([rows, targets]) => { if (!active) return; setConnections(rows.filter((row) => String(row.status) === 'active')); setProgramTargets(targets); }).catch(() => { if (active) { setConnections([]); setProgramTargets([]); } }); return () => { active = false; }; }, []));
   useEffect(() => { if (selected?.kind !== 'program' || !params.targetRosterId || !showAssign) return; const target = programTargets.find((row) => String(row.roster_student_id) === String(params.targetRosterId)); if (target) setConnectionIds((current) => current.length ? current : [String(target.id)]); }, [params.targetRosterId, programTargets, selected?.kind, showAssign]);
-  useEffect(() => { setPage(1); setSelected(null); setDetail(null); setChosenIds([]); setGroupOpen(false); setVisibilityOpen(false); setBulkAssignOpen(false); setShareOpen(false); setSubject(typeof params.subject === 'string' ? params.subject : 'All subjects'); setStage('All stages'); setLevel('All levels'); setResourceSubtype('All types'); setResourceSource('All sources'); }, [kind, params.subject, scope]);
+  useEffect(() => {
+    setPage(1); setSelected(null); setDetail(null); setChosenIds([]); setGroupOpen(false); setVisibilityOpen(false); setBulkAssignOpen(false); setShareOpen(false);
+  }, [kind, params.subject, scope]);
   const kindResources = useMemo(() => kind === 'professional' ? [] : resources.filter((item) => item.kind === kind), [kind, resources]);
-  const options = (key: 'subject' | 'stage' | 'level', all: string) => [all, ...Array.from(new Map(kindResources.map((item) => item[key]).filter(Boolean).map((value) => key === 'subject' ? [canonicalSubjectKey(value), canonicalSubjectLabel(value, t)] : [normalizeFacet(value), value])).values()).sort((a, b) => a.localeCompare(b))];
-  const selectedOption = (key: 'subject' | 'stage' | 'level', selectedValue: string, all: string) => selectedValue === all ? all : options(key, all).find((value) => key === 'subject' ? canonicalSubjectKey(value) === canonicalSubjectKey(selectedValue) : normalizeFacet(value) === normalizeFacet(selectedValue)) || selectedValue;
   const subtypeOf = (item: PublicResource) => String(item.kind === 'plan' ? item.raw.lesson_purpose || '' : item.kind === 'worksheet' ? item.raw.worksheet_type || '' : '');
   const sourceOf = (item: PublicResource) => String(item.raw.source_type || item.raw.planner_mode || item.raw.generation_mode || '');
-  const subtypeOptions = ['All types', ...Array.from(new Set(kindResources.map(subtypeOf).filter(Boolean)))]; const sourceOptions = ['All sources', ...Array.from(new Set(kindResources.map(sourceOf).filter(Boolean)))];
-  const filtered = useMemo(() => { const needle = normalizeFacet(query); return kindResources.filter((item) => (!savedOnly || scope !== 'community' || savedKeys.includes(`${item.kind}:${item.id}`)) && (subject === 'All subjects' || canonicalSubjectKey(item.subject) === canonicalSubjectKey(subject)) && (stage === 'All stages' || normalizeFacet(item.stage) === normalizeFacet(stage)) && (level === 'All levels' || normalizeFacet(item.level) === normalizeFacet(level)) && (resourceSubtype === 'All types' || normalizeFacet(subtypeOf(item)) === normalizeFacet(resourceSubtype)) && (resourceSource === 'All sources' || normalizeFacet(sourceOf(item)) === normalizeFacet(resourceSource)) && (!needle || normalizeFacet([item.title, item.description, item.topic, item.subject, canonicalSubjectLabel(item.subject), item.stage, item.level, item.author, ...Object.values(item.raw).filter((value) => typeof value === 'string')].join(' ')).includes(needle))); }, [kindResources, level, query, resourceSource, resourceSubtype, savedKeys, savedOnly, scope, stage, subject]);
-  const pages = Math.max(1, Math.ceil(filtered.length / 18)); const visible = useMemo(() => filtered.slice((page - 1) * 18, page * 18), [filtered, page]);
+  const showCommunityFilters = scope === 'community' && (kind === 'plan' || kind === 'worksheet');
+  const { subtype: resourceSubtype, source: resourceSource } = (showCommunityFilters && communityFilters[kind]) || DEFAULT_COMMUNITY_FILTERS;
+  const updateCommunityFilter = (field: keyof CommunityFilters, value: string) => {
+    setCommunityFilters((current) => ({
+      ...current,
+      [kind]: { ...(current[kind] || DEFAULT_COMMUNITY_FILTERS), [field]: value },
+    }));
+  };
+  const subtypeOptions = [...new Set(['All types', ...kindResources.map(subtypeOf).filter(Boolean), resourceSubtype])];
+  const sourceOptions = [...new Set(['All sources', ...kindResources.map(sourceOf).filter(Boolean), resourceSource])];
+  const sharedFilterDefinitions = [
+    { key: 'subject', value: subject, all: 'All subjects', setValue: setSubject, format: canonicalSubjectLabel },
+    { key: 'stage', value: stage, all: 'All stages', setValue: setStage, format: learnerStageLabel },
+    { key: 'level', value: level, all: 'All levels', setValue: setLevel, format: resourceLabel },
+  ] as const;
+  const sharedFacets = sharedFilterDefinitions.map(({ key, value, all, setValue, format }) => {
+    const available = new Map<string, string>();
+    const selectedKey = sharedFacetKey(key, value);
+    for (const item of kindResources) {
+      if (item[key]) available.set(sharedFacetKey(key, item[key]), item[key]);
+    }
+    if (value !== all && !available.has(selectedKey)) available.set(selectedKey, value);
+    return {
+      key,
+      label: t(`resources.${key}`),
+      value: value === all ? all : available.get(selectedKey) || value,
+      allValue: all,
+      allLabel: t(`resources.all${key[0].toUpperCase()}${key.slice(1)}s`),
+      options: [...available.values()].sort((a, b) => a.localeCompare(b)).map((option) => ({ value: option, label: format(option, t) })),
+      onChange: setValue,
+    };
+  });
+  const filtered = useMemo(() => {
+    const needle = normalizeFacet(query);
+    const subjectKey = sharedFacetKey('subject', subject);
+    const stageKey = sharedFacetKey('stage', stage);
+    const levelKey = sharedFacetKey('level', level);
+    return kindResources.filter((item) =>
+      (!savedOnly || scope !== 'community' || savedKeys.includes(`${item.kind}:${item.id}`)) &&
+      (subject === 'All subjects' || sharedFacetKey('subject', item.subject) === subjectKey) &&
+      (stage === 'All stages' || sharedFacetKey('stage', item.stage) === stageKey) &&
+      (level === 'All levels' || sharedFacetKey('level', item.level) === levelKey) &&
+      (resourceSubtype === 'All types' || normalizeFacet(subtypeOf(item)) === normalizeFacet(resourceSubtype)) &&
+      (resourceSource === 'All sources' || normalizeFacet(sourceOf(item)) === normalizeFacet(resourceSource)) &&
+      (!needle || normalizeFacet([item.title, item.description, item.topic, item.subject, canonicalSubjectLabel(item.subject), item.stage, item.level, item.author, ...Object.values(item.raw).filter((value) => typeof value === 'string')].join(' ')).includes(needle)));
+  }, [kindResources, level, query, resourceSource, resourceSubtype, savedKeys, savedOnly, scope, stage, subject]);
+  const pages = Math.max(1, Math.ceil(filtered.length / 18));
+  const currentPage = Math.min(page, pages);
+  const visible = useMemo(() => filtered.slice((currentPage - 1) * 18, currentPage * 18), [filtered, currentPage]);
   const chosenResources = useMemo(() => kindResources.filter((item) => chosenIds.includes(item.id)), [chosenIds, kindResources]);
   const publicCount = chosenResources.filter((item) => item.raw.is_public === true || String(item.raw.is_public).toLowerCase() === 'true').length;
   const privateCount = chosenResources.length - publicCount;
@@ -206,6 +267,7 @@ export default function ResourcesScreen() {
   const shareable = chosenResources.filter((item) => item.raw.is_public === true || String(item.raw.is_public).toLowerCase() === 'true').filter((item) => String(item.raw.status || 'active') !== 'archived');
   const shareLinks = shareable.map((item) => ({ title: item.title, url: `https://app.masterclassio.com/?resourceKind=${encodeURIComponent(item.kind)}&resourceId=${encodeURIComponent(item.id)}` }));
   useEffect(() => setPage(1), [level, query, resourceSource, resourceSubtype, stage, subject]);
+  useEffect(() => setConfirmBulkDelete(false), [chosenIds, kind, scope]);
   useEffect(() => { if (kind === 'professional') return; const missing = visible.filter((item) => !item.imageUrl && !hydratedImages.current.has(`${item.kind}:${item.id}`)); if (!missing.length) return; missing.forEach((item) => hydratedImages.current.add(`${item.kind}:${item.id}`)); void getResourcePreviewImages(kind, missing.map((item) => item.id)).then((images) => { if (!Object.keys(images).length) return; setResources((current) => current.map((item) => item.kind === kind && images[item.id] ? { ...item, imageUrl: images[item.id] } : item)); }); }, [kind, visible]);
 
   const openResource = useCallback(async (item: PublicResource, expandAssign = false) => { setSelected(item); setDetail(null); setDetailLoading(true); setCoverImageLoading(false); setCoverImageError(false); setMessage(''); setAssignmentFailures([]); setScoreRefreshPending(false); setRefinedContent(null); setRefinePrompt(''); setContentDraftDirty(false); setOralAuthorizationAcknowledged(false); setPreviewVariant(scope === 'community' ? 'student' : 'teacher'); setShowAssign(expandAssign); setConnectionIds([]); setShowEdit(false); setShowContentEdit(false); setConfirmDelete(false); setEditTitle(item.title); setEditTopic(item.topic); setEditSubject(item.subject); setEditStage(item.kind === 'program' || item.kind === 'plan' || item.kind === 'worksheet' || item.kind === 'exam' ? canonicalLearnerStageKey(item.stage) : item.stage); setEditLevel((item.kind === 'program' || item.kind === 'plan' || item.kind === 'worksheet' || item.kind === 'exam') && ACADEMIC_LEVELS.includes(`${item.level.toLowerCase()}_band`) ? `${item.level.toLowerCase()}_band` : item.level); try { const loadedDetail = await getResourceDetail(item.kind, item.id); setDetail(loadedDetail); const loadedImage = extractResourceImageUrl(loadedDetail); if (loadedImage) setSelected((current) => current?.id === item.id ? { ...current, imageUrl: loadedImage } : current); } catch (reason) { setMessageTone('error'); setMessage(reason instanceof Error ? reason.message : 'The resource detail could not be loaded.'); } finally { setDetailLoading(false); } }, [scope]);
@@ -323,7 +385,7 @@ export default function ResourcesScreen() {
   const generateCover = async () => { if (!selected || !['plan', 'worksheet', 'exam', 'oral_presentation'].includes(selected.kind) || !detail || generatingCover) return; setGeneratingCover(true); setMessage(''); try { const oral = detail.oral_data as Record<string, unknown> | undefined; const pictureCover = selected.kind === 'oral_presentation' && oral?.exercise_type === 'picture_description'; const cover = await generateLessonPlanCover(selected.id, selected.kind as 'plan' | 'worksheet' | 'exam' | 'oral_presentation', pictureCover ? 'picture' : 'cover'); if (selected.kind === 'oral_presentation') await updateGeneratedMaterial('oral_presentation', selected.id, { ...oral, cover_image: cover, ...(pictureCover ? { picture: cover } : {}) }); else await saveLessonPlanCover(selected.id, cover, selected.kind as 'plan' | 'worksheet' | 'exam'); setDetail(await getResourceDetail(selected.kind, selected.id)); if (typeof cover.image_data_url === 'string') { setCoverImageError(false); setSelected({ ...selected, imageUrl: cover.image_data_url }); } setMessageTone('success'); setMessage(t('planView.imageSaved')); } catch (reason) { setMessageTone('error'); setMessage(reason instanceof Error && reason.message === 'image_provider_credit' ? t('planView.imageProviderCredit') : reason instanceof Error ? reason.message : t('planView.imageFailed')); } finally { setGeneratingCover(false); } };
   const generateOralPicture = async () => { if (!selected || selected.kind !== 'oral_presentation' || !detail || generatingPicture) return; setGeneratingPicture(true); setMessage(''); try { const picture = await generateLessonPlanCover(selected.id, 'oral_presentation', 'picture'); await updateGeneratedMaterial('oral_presentation', selected.id, { ...(detail.oral_data as Record<string, unknown> || {}), picture, cover_image: picture }); setDetail(await getResourceDetail('oral_presentation', selected.id)); if (typeof picture.image_data_url === 'string') { setCoverImageError(false); setSelected({ ...selected, imageUrl: picture.image_data_url }); } setMessageTone('success'); setMessage(t('planView.imageSaved')); } catch (reason) { setMessageTone('error'); setMessage(reason instanceof Error ? reason.message : t('oral.pictureFailed')); } finally { setGeneratingPicture(false); } };
   const refineContent = async () => { if (!selected || !['plan', 'worksheet', 'exam'].includes(selected.kind) || !refinePrompt.trim() || refining) return; setRefining(true); setMessage(''); setRefinedContent(null); try { setRefinedContent(await refineResourceContent(selected.kind as 'plan' | 'worksheet' | 'exam' | 'exam', selected.id, refinePrompt.trim())); setRefinedRevision((value) => value + 1); setMessageTone('success'); setMessage(t('resources.proposalHelp')); } catch (reason) { setMessageTone('error'); setMessage(reason instanceof Error ? reason.message : 'Classio could not refine this resource.'); } finally { setRefining(false); } };
-  const permanentlyDelete = async () => { if (!selected) return; if (!confirmDelete) return setConfirmDelete(true); try { await deleteResourcePermanently(selected.kind, selected.id); setMessageTone('success'); setMessage('Resource permanently deleted.'); setSelected(null); setDetail(null); await load(); } catch (reason) { setMessageTone('error'); setMessage(reason instanceof Error ? reason.message : 'Resource could not be deleted.'); } };
+  const permanentlyDelete = async () => { if (!selected) return; if (!confirmDelete) return setConfirmDelete(true); try { await deleteResourcePermanently(selected.kind, selected.id); setMessageTone('success'); setMessage(t('resources.bulkDeleteSuccess', { count: 1 })); setSelected(null); setDetail(null); await load(); } catch (reason) { setMessageTone('error'); setMessage(reason instanceof Error ? reason.message : t('resources.deleteFailed')); } };
   const assignmentError = (reason: unknown) => {
     const code = reason instanceof Error ? reason.message : '';
     if (code === 'resources.alreadyAssigned' || (reason && typeof reason === 'object' && 'code' in reason && reason.code === '23505')) return t('resources.alreadyAssigned');
@@ -387,6 +449,30 @@ export default function ResourcesScreen() {
       await load();
     } finally { setBulkBusy(false); }
   };
+  const permanentlyDeleteChosen = async () => {
+    if (scope !== 'archive' || !confirmBulkDelete || bulkBusy || bulkDeleteInFlight.current || !chosenResources.length) return;
+    bulkDeleteInFlight.current = true;
+    setBulkBusy(true);
+    setConfirmBulkDelete(false);
+    setMessage('');
+    const failed: PublicResource[] = [];
+    try {
+      for (const resource of chosenResources) {
+        try { await deleteResourcePermanently(resource.kind, resource.id, { archivedOnly: true }); }
+        catch { failed.push(resource); }
+      }
+      const count = chosenResources.length - failed.length;
+      setMessageTone(failed.length ? 'error' : 'success');
+      setMessage(failed.length
+        ? t('resources.bulkDeletePartial', { count, failed: failed.length, names: failed.slice(0, 3).map((resource) => resource.title).join(', ') })
+        : t('resources.bulkDeleteSuccess', { count }));
+      setChosenIds(failed.map((resource) => resource.id));
+      await load();
+    } finally {
+      bulkDeleteInFlight.current = false;
+      setBulkBusy(false);
+    }
+  };
   const copyShareLinks = async () => {
     const value = shareLinks.map((item) => `${item.title}: ${item.url}`).join('\n');
     if (!value) return;
@@ -438,8 +524,8 @@ export default function ResourcesScreen() {
     <TabRail<ResourceViewKind> accessibilityLabel={t('pages.resources')} items={[...(Object.keys(KINDS) as PublicResourceKind[]).map((key) => ({ value: key, label: `${KINDS[key].icon} ${t(KINDS[key].label)}` })), ...(PROFESSIONAL_EXPO_ENABLED ? [{ value: 'professional' as const, label: `💼 ${t('professional.title')}` }] : [])]} value={kind} onChange={(value) => { setKind(value); setPage(1); }} />
     {kind === 'video' && scope === 'mine' ? <AddVideoResource onSaved={load} /> : null}
     {kind === 'professional' ? (scope === 'community' ? <EmptyState title={t('professional.privateTitle')} body={t('professional.privateBody')} /> : <ProfessionalLibrary archived={scope === 'archive'} />) : <>
-    <ResourceFilters query={query} onQueryChange={(value) => { setQuery(value); setPage(1); }} count={loading ? undefined : filtered.length} facets={(['subject', 'stage', 'level'] as const).map((facet) => { const all = facet === 'subject' ? 'All subjects' : facet === 'stage' ? 'All stages' : 'All levels'; return { key: facet, label: t(`resources.${facet}`), value: selectedOption(facet, { subject, stage, level }[facet], all), allValue: all, allLabel: t(`resources.all${facet[0].toUpperCase()}${facet.slice(1)}s`), options: options(facet, all).filter((value) => value !== all).map((value) => ({ value, label: facet === 'subject' ? canonicalSubjectLabel(value, t) : facet === 'stage' ? learnerStageLabel(value, t) : resourceLabel(value, t) })), onChange: (value: string) => { ({ subject: setSubject, stage: setStage, level: setLevel }[facet])(value); setPage(1); } }; })} />
-    {scope === 'community' && (kind === 'plan' || kind === 'worksheet') ? <View style={styles.specialFilters}><View style={styles.filterCell}><Text style={styles.filterLabel}>{t('resources.typeFilter')}</Text><SelectField label={t('resources.typeFilter')} value={resourceSubtype} options={subtypeOptions.map((value) => ({ value, label: value === 'All types' ? t('resources.allTypes') : resourceLabel(value, t) }))} onChange={setResourceSubtype} /></View><View style={styles.filterCell}><Text style={styles.filterLabel}>{t('resources.sourceFilter')}</Text><SelectField label={t('resources.sourceFilter')} value={resourceSource} options={sourceOptions.map((value) => ({ value, label: value === 'All sources' ? t('resources.allSources') : resourceLabel(value, t) }))} onChange={setResourceSource} /></View></View> : null}
+    <ResourceFilters query={query} onQueryChange={setQuery} count={loading ? undefined : filtered.length} facets={sharedFacets} />
+    {showCommunityFilters ? <View style={styles.specialFilters}><View style={styles.filterCell}><Text style={styles.filterLabel}>{t('resources.typeFilter')}</Text><SelectField label={t('resources.typeFilter')} value={resourceSubtype} options={subtypeOptions.map((value) => ({ value, label: value === 'All types' ? t('resources.allTypes') : resourceLabel(value, t) }))} onChange={(value) => updateCommunityFilter('subtype', value)} /></View><View style={styles.filterCell}><Text style={styles.filterLabel}>{t('resources.sourceFilter')}</Text><SelectField label={t('resources.sourceFilter')} value={resourceSource} options={sourceOptions.map((value) => ({ value, label: value === 'All sources' ? t('resources.allSources') : resourceLabel(value, t) }))} onChange={(value) => updateCommunityFilter('source', value)} /></View></View> : null}
     {!loading && visible.length ? <View style={styles.bulkBar}>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: groupOpen }} onPress={() => setGroupOpen((value) => !value)} style={styles.groupHeader}><View style={styles.groupHeaderCopy}><Text style={styles.groupTitle}>{t('resources.groupActions')}</Text><Text style={styles.groupSummary}>{chosenIds.length ? t('resources.selectionSummary', { count: chosenIds.length, public: publicCount, private: privateCount }) : t('resources.groupHint')}</Text></View><Text style={styles.groupToggle}>{groupOpen ? '−' : '+'}</Text></Pressable>
       {groupOpen ? <View style={styles.groupBody}>
@@ -448,9 +534,19 @@ export default function ResourcesScreen() {
           {scope !== 'archive' ? <Button disabled={bulkBusy || !chosenIds.length || !connections.length} onPress={() => { setAssignmentFailures([]); setBulkAssignOpen((value) => !value); setShareOpen(false); setVisibilityOpen(false); }}>{t('resources.assignSelected')}</Button> : null}
           {scope === 'mine' ? <Button secondary disabled={bulkBusy || !chosenIds.length} onPress={() => { if (publicCount && privateCount) setVisibilityOpen((value) => !value); else void updateChosen({ is_public: privateCount > 0 }); }}>{visibilityAction}</Button> : null}
           {scope === 'mine' ? <Button secondary disabled={bulkBusy || !chosenIds.length} onPress={() => void updateChosen({ status: 'archived' })}>{t('resources.archive')}</Button> : null}
-          {scope === 'archive' ? <Button disabled={bulkBusy || !chosenIds.length} onPress={() => void updateChosen({ status: 'active' })}>{t('resources.restore')}</Button> : null}
+          {scope === 'archive' ? <>
+            <Button disabled={bulkBusy || confirmBulkDelete || !chosenResources.length} onPress={() => void updateChosen({ status: 'active' })}>{t('resources.restore')}</Button>
+            <Button secondary disabled={bulkBusy || confirmBulkDelete || !chosenResources.length} onPress={() => setConfirmBulkDelete(true)}>{t('resources.deletePermanently')}</Button>
+          </> : null}
           {scope !== 'archive' ? <Button secondary disabled={bulkBusy || !chosenIds.length} onPress={() => { setShareOpen((value) => !value); setBulkAssignOpen(false); setVisibilityOpen(false); }}>{t('resources.shareLinks')}</Button> : null}
         </View>
+        {scope === 'archive' && confirmBulkDelete && chosenResources.length ? <View style={styles.visibilityOptions}>
+          <Text accessibilityRole="alert" style={styles.actionBody}>{t('resources.bulkDeleteWarning', { count: chosenResources.length })}</Text>
+          <View style={styles.bulkActions}>
+            <Button onPress={() => void permanentlyDeleteChosen()}>{t('resources.confirmDelete')}</Button>
+            <Button secondary onPress={() => setConfirmBulkDelete(false)}>{t('common.cancel')}</Button>
+          </View>
+        </View> : null}
         {visibilityOpen && scope === 'mine' && publicCount > 0 && privateCount > 0 ? <View style={styles.visibilityOptions}><Text style={styles.actionBody}>{t('resources.mixedVisibilityHint')}</Text><View style={styles.bulkActions}><Button secondary disabled={bulkBusy} onPress={() => { setVisibilityOpen(false); void updateChosen({ is_public: true }); }}>{t('resources.makeAllPublic')}</Button><Button secondary disabled={bulkBusy} onPress={() => { setVisibilityOpen(false); void updateChosen({ is_public: false }); }}>{t('resources.makeAllPrivate')}</Button></View></View> : null}
       </View> : null}
     </View> : null}
@@ -468,8 +564,8 @@ export default function ResourcesScreen() {
       {shareLinks.length > 1 ? <View style={styles.bulkActions}><Button onPress={() => void copyShareLinks()}>{t('resources.copyAllLinks')}</Button><Button secondary onPress={() => void shareSelectedLinks()}>{t('resources.moreSharing')}</Button></View> : null}
     </Panel> : null}
     {bulkAssignOpen && chosenIds.length ? <Panel style={styles.actionPanel}><Text style={styles.actionTitle}>{t('resources.assignSelectedCount', { count: chosenIds.length })}</Text><Text style={styles.actionBody}>{t('resources.assignSubjectHint')}</Text><ConnectionMultiSelect connections={connections} selectedIds={connectionIds} onChange={setConnectionIds} />{chosenResources.some((row) => row.kind === 'oral_presentation') ? <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: oralAuthorizationAcknowledged }} onPress={() => setOralAuthorizationAcknowledged((value) => !value)} style={styles.authorizationRow}><Text style={styles.actionBody}>{oralAuthorizationAcknowledged ? '☑' : '☐'} {t('oral.teacherAuthorization')}</Text></Pressable> : null}<View style={styles.actionFields}><View style={styles.actionField}><Text style={styles.actionLabel}>{t('resources.optionalDueDate')}</Text><Field value={dueDate} onChangeText={setDueDate} placeholder="YYYY-MM-DD" /></View><View style={styles.actionField}><Text style={styles.actionLabel}>{t('resources.teacherNote')}</Text><Field value={teacherNote} onChangeText={setTeacherNote} placeholder={t('resources.teacherNotePlaceholder')} /></View></View><View style={styles.actionButton}><Button disabled={bulkBusy || !connectionIds.length} onPress={() => void assignChosen()}>{bulkBusy ? t('resources.assigning') : t('resources.assignCount', { count: connectionIds.length })}</Button></View>{assignmentFailures.length ? <View accessibilityRole="alert"><Text style={styles.actionTitle}>{t('resources.notSentCount', { count: assignmentFailures.length })}</Text>{assignmentFailures.map((failure, index) => <Text key={index} style={styles.actionBody}>• {failure}</Text>)}</View> : null}</Panel> : null}
-    {loading ? <LoadingState /> : error ? <EmptyState title={t('resources.loadFailed')} body={error} action={<Button onPress={() => void load()}>{t('resources.tryAgain')}</Button>} /> : unavailable.includes(kind) ? <EmptyState title={t('resources.kindUnavailable', { kind: t(KINDS[kind].label) })} body={t('resources.kindUnavailableHint')} /> : visible.length === 0 ? <EmptyState title={t('resources.noKindHere', { kind: t(KINDS[kind].label).toLowerCase() })} body={t(scope === 'mine' ? 'resources.emptyMine' : scope === 'archive' ? 'resources.emptyArchive' : 'resources.emptyCommunity')} /> : <View style={styles.grid}>{visible.map((item) => <ResourceCard key={`${item.kind}-${item.id}`} item={item} onOpen={() => void openResource(item)} chosen={chosenIds.includes(item.id)} onChoose={() => { setGroupOpen(true); setChosenIds((current) => current.includes(item.id) ? current.filter((id) => id !== item.id) : [...current, item.id]); }} />)}</View>}
-    <Pagination page={Math.min(page, pages)} totalPages={pages} totalItems={filtered.length} onPageChange={setPage} />
+    {loading ? <LoadingState /> : error ? <EmptyState title={t('resources.loadFailed')} body={error} action={<Button onPress={() => void load()}>{t('resources.tryAgain')}</Button>} /> : unavailable.includes(kind) ? <EmptyState title={t('resources.kindUnavailable', { kind: t(KINDS[kind].label) })} body={t('resources.kindUnavailableHint')} /> : visible.length === 0 ? <EmptyState title={t('resources.noKindHere', { kind: t(KINDS[kind].label).toLowerCase() })} body={t(scope === 'mine' ? 'resources.emptyMine' : scope === 'archive' ? 'resources.emptyArchive' : 'resources.emptyCommunity')} /> : <View style={styles.grid}>{visible.map((item) => <ResourceCard key={`${item.kind}-${item.id}`} item={item} onOpen={() => void openResource(item)} chosen={chosenIds.includes(item.id)} onChoose={() => { if (bulkBusy) return; setGroupOpen(true); setChosenIds((current) => current.includes(item.id) ? current.filter((id) => id !== item.id) : [...current, item.id]); }} />)}</View>}
+    <Pagination page={currentPage} totalPages={pages} totalItems={filtered.length} onPageChange={setPage} />
     </>}
   </AppShell>;
 }
