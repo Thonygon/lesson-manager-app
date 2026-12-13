@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image } from 'expo-image';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, Alert, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 
 import { BackLink } from '@/components/back-link';
 import { canonicalLearnerStageKey, learnerStageLabel } from '@/lib/learner-stages';
@@ -50,6 +50,39 @@ const PROGRAM_STAGES = ['early_primary', 'upper_primary', 'lower_secondary', 'up
 const LANGUAGE_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 const ACADEMIC_LEVELS = ['beginner_band', 'intermediate_band', 'advanced_band'];
 const OMIT_KEYS = new Set(['id', 'user_id', 'created_at', 'updated_at', 'thumbnail_url', 'image_base64', 'cover_image_base64', 'builder_config', 'image_prompt', 'generator', 'title', 'subject', 'custom_subject_name', 'learner_stage', 'level_or_band', 'is_public', 'status', 'units', 'topics', 'plan_json', 'worksheet_json', 'exam_data']);
+
+type BulkAssignment = {
+  resources: PublicResource[];
+  targets: TeacherConnection[];
+  dueDate: string;
+  teacherNote: string;
+};
+
+function BulkOralAuthorizationDialog({ batch, onCancel, onConfirm }: { batch: BulkAssignment; onCancel: () => void; onConfirm: () => void }) {
+  const { t } = useAppPreferences();
+  const [acknowledged, setAcknowledged] = useState(false);
+  const title = t('oral.bulkAuthorizationTitle');
+  const statement = t('oral.bulkAuthorization');
+  return <Modal visible transparent animationType="fade" onRequestClose={onCancel}>
+    <View style={styles.authorizationOverlay}>
+      <View accessibilityViewIsModal accessibilityLabel={title} style={styles.authorizationDialog}>
+        <Text accessibilityRole="header" style={styles.actionTitle}>{title}</Text>
+        <Text style={styles.actionBody}>{t('resources.assignSelectedCount', { count: batch.resources.length })}</Text>
+        <Text style={styles.actionLabel}>{t('resources.selectedStudents', { count: batch.targets.length })}</Text>
+        <ScrollView style={styles.authorizationStudents}>
+          <Text style={styles.actionBody}>{batch.targets.map((student) => student.student_name).join(' · ')}</Text>
+        </ScrollView>
+        <Pressable accessibilityRole="checkbox" accessibilityLabel={statement} accessibilityState={{ checked: acknowledged }} onPress={() => setAcknowledged((value) => !value)} style={styles.authorizationRow}>
+          <Text style={styles.actionBody}>{acknowledged ? '☑' : '☐'} {statement}</Text>
+        </Pressable>
+        <View style={styles.bulkActions}>
+          <Button secondary onPress={onCancel}>{t('common.cancel')}</Button>
+          <Button disabled={!acknowledged} onPress={() => { if (acknowledged) onConfirm(); }}>{t('oral.confirmBulkAssignment')}</Button>
+        </View>
+      </View>
+    </View>
+  </Modal>;
+}
 
 function ConnectionMultiSelect({ connections, selectedIds, onChange, includeRoster = false }: { connections: TeacherConnection[]; selectedIds: string[]; onChange: (ids: string[]) => void; includeRoster?: boolean }) {
   const { t } = useAppPreferences();
@@ -187,6 +220,8 @@ export default function ResourcesScreen() {
   const [chosenIds, setChosenIds] = useState<string[]>([]); const [groupOpen, setGroupOpen] = useState(false); const [visibilityOpen, setVisibilityOpen] = useState(false); const [bulkAssignOpen, setBulkAssignOpen] = useState(false); const [bulkBusy, setBulkBusy] = useState(false); const [shareOpen, setShareOpen] = useState(false);
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
   const bulkDeleteInFlight = useRef(false);
+  const bulkAssignmentInFlight = useRef(false);
+  const [pendingOralBatch, setPendingOralBatch] = useState<BulkAssignment | null>(null);
   const [oralAuthorizationAcknowledged, setOralAuthorizationAcknowledged] = useState(false);
   const [connections, setConnections] = useState<TeacherConnection[]>([]); const [programTargets, setProgramTargets] = useState<TeacherConnection[]>([]); const [showAssign, setShowAssign] = useState(false); const [connectionIds, setConnectionIds] = useState<string[]>([]); const [dueDate, setDueDate] = useState(''); const [teacherNote, setTeacherNote] = useState(''); const [assigning, setAssigning] = useState(false); const [assignmentFailures, setAssignmentFailures] = useState<string[]>([]); const [showEdit, setShowEdit] = useState(false); const [showContentEdit, setShowContentEdit] = useState(false); const [savingContent, setSavingContent] = useState(false); const [editTitle, setEditTitle] = useState(''); const [editTopic, setEditTopic] = useState(''); const [editSubject, setEditSubject] = useState(''); const [editStage, setEditStage] = useState(''); const [editLevel, setEditLevel] = useState(''); const [confirmDelete, setConfirmDelete] = useState(false);
   const hydratedImages = useRef(new Set<string>());
@@ -206,7 +241,7 @@ export default function ResourcesScreen() {
   useFocusEffect(useCallback(() => { let active = true; void Promise.all([getTeacherConnections(), getProgramAssignmentTargets()]).then(([rows, targets]) => { if (!active) return; setConnections(rows.filter((row) => String(row.status) === 'active')); setProgramTargets(targets); }).catch(() => { if (active) { setConnections([]); setProgramTargets([]); } }); return () => { active = false; }; }, []));
   useEffect(() => { if (selected?.kind !== 'program' || !params.targetRosterId || !showAssign) return; const target = programTargets.find((row) => String(row.roster_student_id) === String(params.targetRosterId)); if (target) setConnectionIds((current) => current.length ? current : [String(target.id)]); }, [params.targetRosterId, programTargets, selected?.kind, showAssign]);
   useEffect(() => {
-    setPage(1); setSelected(null); setDetail(null); setChosenIds([]); setGroupOpen(false); setVisibilityOpen(false); setBulkAssignOpen(false); setShareOpen(false);
+    setPage(1); setSelected(null); setDetail(null); setChosenIds([]); setGroupOpen(false); setVisibilityOpen(false); setBulkAssignOpen(false); setShareOpen(false); setPendingOralBatch(null);
   }, [kind, params.subject, scope]);
   const kindResources = useMemo(() => kind === 'professional' ? [] : resources.filter((item) => item.kind === kind), [kind, resources]);
   const subtypeOf = (item: PublicResource) => String(item.kind === 'plan' ? item.raw.lesson_purpose || '' : item.kind === 'worksheet' ? item.raw.worksheet_type || '' : '');
@@ -411,20 +446,39 @@ export default function ResourcesScreen() {
       if (!failures.length) { setShowAssign(false); setConnectionIds([]); setDueDate(''); setTeacherNote(''); }
     } finally { setAssigning(false); }
   };
-  const assignChosen = async () => {
+  const requestBulkAssignment = () => {
+    if (bulkBusy || bulkAssignmentInFlight.current || pendingOralBatch) return;
     const targets = (chosenResources.every((row) => row.kind === 'program') ? programTargets : connections).filter((row) => connectionIds.includes(String(row.id)));
-    if (chosenResources.some((row) => row.kind === 'oral_presentation') && !oralAuthorizationAcknowledged) return setMessage(t('oral.teacherAuthorizationRequired'));
-    if (!chosenResources.length || !targets.length) return setMessage('Choose resources and students.');
-    if (dueDate && !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) return setMessage('Use a valid due date in YYYY-MM-DD format.');
+    if (!chosenResources.length || !targets.length) {
+      setMessageTone('error');
+      setMessage(t('resources.chooseStudents'));
+      return;
+    }
+    if (dueDate && !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) {
+      setMessageTone('error');
+      setMessage('Use a valid due date in YYYY-MM-DD format.');
+      return;
+    }
+    const batch = { resources: chosenResources, targets, dueDate, teacherNote };
+    if (batch.resources.some((row) => row.kind === 'oral_presentation')) setPendingOralBatch(batch);
+    else void assignChosen(batch);
+  };
+  const assignChosen = async (batch: BulkAssignment, oralAuthorizationAcknowledged = false) => {
+    if (bulkAssignmentInFlight.current) return;
+    if (!oralAuthorizationAcknowledged && batch.resources.some((row) => row.kind === 'oral_presentation')) return;
+    bulkAssignmentInFlight.current = true;
+    setPendingOralBatch(null);
     setBulkBusy(true);
+    setAssignmentFailures([]);
+    setMessage('');
     let succeeded = 0;
     const failures: string[] = [];
     try {
-      for (const resource of chosenResources) {
+      for (const resource of batch.resources) {
         try {
           const resourceDetail = await getResourceDetail(resource.kind, resource.id);
-          for (const connection of targets) {
-            try { await assignResource({ resource, detail: resourceDetail, connection, dueDate, teacherNote, oralAuthorizationAcknowledged }); succeeded += 1; }
+          for (const connection of batch.targets) {
+            try { await assignResource({ resource, detail: resourceDetail, connection, dueDate: batch.dueDate, teacherNote: batch.teacherNote, oralAuthorizationAcknowledged }); succeeded += 1; }
             catch (reason) { failures.push(`${resource.title} → ${connection.student_name}: ${assignmentError(reason)}`); }
           }
         } catch (reason) { failures.push(`${resource.title}: ${assignmentError(reason)}`); }
@@ -433,7 +487,10 @@ export default function ResourcesScreen() {
       setMessageTone(failures.length ? 'error' : 'success');
       setMessage(t('resources.assignedMany', { count: succeeded, failed: failures.length }));
       if (!failures.length) { setChosenIds([]); setBulkAssignOpen(false); setConnectionIds([]); setTeacherNote(''); setDueDate(''); }
-    } finally { setBulkBusy(false); }
+    } finally {
+      bulkAssignmentInFlight.current = false;
+      setBulkBusy(false);
+    }
   };
   const updateChosen = async (updates: { is_public?: boolean; status?: string }) => {
     if (scope === 'community' || !chosenResources.length || bulkBusy) return;
@@ -563,14 +620,19 @@ export default function ResourcesScreen() {
       </View></View>)}
       {shareLinks.length > 1 ? <View style={styles.bulkActions}><Button onPress={() => void copyShareLinks()}>{t('resources.copyAllLinks')}</Button><Button secondary onPress={() => void shareSelectedLinks()}>{t('resources.moreSharing')}</Button></View> : null}
     </Panel> : null}
-    {bulkAssignOpen && chosenIds.length ? <Panel style={styles.actionPanel}><Text style={styles.actionTitle}>{t('resources.assignSelectedCount', { count: chosenIds.length })}</Text><Text style={styles.actionBody}>{t('resources.assignSubjectHint')}</Text><ConnectionMultiSelect connections={connections} selectedIds={connectionIds} onChange={setConnectionIds} />{chosenResources.some((row) => row.kind === 'oral_presentation') ? <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: oralAuthorizationAcknowledged }} onPress={() => setOralAuthorizationAcknowledged((value) => !value)} style={styles.authorizationRow}><Text style={styles.actionBody}>{oralAuthorizationAcknowledged ? '☑' : '☐'} {t('oral.teacherAuthorization')}</Text></Pressable> : null}<View style={styles.actionFields}><View style={styles.actionField}><Text style={styles.actionLabel}>{t('resources.optionalDueDate')}</Text><Field value={dueDate} onChangeText={setDueDate} placeholder="YYYY-MM-DD" /></View><View style={styles.actionField}><Text style={styles.actionLabel}>{t('resources.teacherNote')}</Text><Field value={teacherNote} onChangeText={setTeacherNote} placeholder={t('resources.teacherNotePlaceholder')} /></View></View><View style={styles.actionButton}><Button disabled={bulkBusy || !connectionIds.length} onPress={() => void assignChosen()}>{bulkBusy ? t('resources.assigning') : t('resources.assignCount', { count: connectionIds.length })}</Button></View>{assignmentFailures.length ? <View accessibilityRole="alert"><Text style={styles.actionTitle}>{t('resources.notSentCount', { count: assignmentFailures.length })}</Text>{assignmentFailures.map((failure, index) => <Text key={index} style={styles.actionBody}>• {failure}</Text>)}</View> : null}</Panel> : null}
+    {bulkAssignOpen && chosenIds.length ? <Panel style={styles.actionPanel}><Text style={styles.actionTitle}>{t('resources.assignSelectedCount', { count: chosenIds.length })}</Text><Text style={styles.actionBody}>{t('resources.assignSubjectHint')}</Text><ConnectionMultiSelect connections={connections} selectedIds={connectionIds} onChange={setConnectionIds} /><View style={styles.actionFields}><View style={styles.actionField}><Text style={styles.actionLabel}>{t('resources.optionalDueDate')}</Text><Field value={dueDate} onChangeText={setDueDate} placeholder="YYYY-MM-DD" /></View><View style={styles.actionField}><Text style={styles.actionLabel}>{t('resources.teacherNote')}</Text><Field value={teacherNote} onChangeText={setTeacherNote} placeholder={t('resources.teacherNotePlaceholder')} /></View></View><View style={styles.actionButton}><Button disabled={bulkBusy || !connectionIds.length} onPress={requestBulkAssignment}>{bulkBusy ? t('resources.assigning') : t('resources.assignCount', { count: connectionIds.length })}</Button></View>{assignmentFailures.length ? <View accessibilityRole="alert"><Text style={styles.actionTitle}>{t('resources.notSentCount', { count: assignmentFailures.length })}</Text>{assignmentFailures.map((failure, index) => <Text key={index} style={styles.actionBody}>• {failure}</Text>)}</View> : null}</Panel> : null}
+    {pendingOralBatch ? <BulkOralAuthorizationDialog batch={pendingOralBatch} onCancel={() => setPendingOralBatch(null)} onConfirm={() => void assignChosen(pendingOralBatch, true)} /> : null}
     {loading ? <LoadingState /> : error ? <EmptyState title={t('resources.loadFailed')} body={error} action={<Button onPress={() => void load()}>{t('resources.tryAgain')}</Button>} /> : unavailable.includes(kind) ? <EmptyState title={t('resources.kindUnavailable', { kind: t(KINDS[kind].label) })} body={t('resources.kindUnavailableHint')} /> : visible.length === 0 ? <EmptyState title={t('resources.noKindHere', { kind: t(KINDS[kind].label).toLowerCase() })} body={t(scope === 'mine' ? 'resources.emptyMine' : scope === 'archive' ? 'resources.emptyArchive' : 'resources.emptyCommunity')} /> : <View style={styles.grid}>{visible.map((item) => <ResourceCard key={`${item.kind}-${item.id}`} item={item} onOpen={() => void openResource(item)} chosen={chosenIds.includes(item.id)} onChoose={() => { if (bulkBusy) return; setGroupOpen(true); setChosenIds((current) => current.includes(item.id) ? current.filter((id) => id !== item.id) : [...current, item.id]); }} />)}</View>}
     <Pagination page={currentPage} totalPages={pages} totalItems={filtered.length} onPageChange={setPage} />
     </>}
   </AppShell>;
 }
 
-const styles = StyleSheet.create({ authorizationRow: { paddingVertical: 8 }, inlineEditorHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }, inlineClose: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' }, inlineCloseText: { color: colors.primary, fontSize: 25, lineHeight: 29 }, planImageWrap: { position: 'relative' }, coverPlaceholder: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft }, coverLoading: { position: 'absolute', inset: 0, borderRadius: 17, alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: colors.surface }, coverLoadingText: { color: colors.primary, fontSize: 11, fontWeight: '700', textAlign: 'center' }, coverGenerate: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, padding: 10 }, coverGenerateIcon: { color: colors.primary, fontSize: 24, lineHeight: 28 }, coverAction: { position: 'absolute', top: 7, right: 7, width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: colors.surface }, coverActionIcon: { color: colors.primary, fontSize: 23, fontWeight: '700' }, planContent: { gap: 7 }, planContentTools: { alignItems: 'flex-end', marginBottom: 4 }, planFooter: { marginTop: 20, paddingTop: 8 },
+const styles = StyleSheet.create({
+  authorizationOverlay: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20, backgroundColor: 'rgba(0, 0, 0, 0.6)' },
+  authorizationDialog: { width: '100%', maxWidth: 560, maxHeight: '90%', backgroundColor: colors.surface, borderColor: colors.line, borderWidth: 1, borderRadius: 16, padding: 20, gap: 12 },
+  authorizationStudents: { flexGrow: 0, flexShrink: 1, maxHeight: 120 },
+  authorizationRow: { paddingVertical: 8 }, inlineEditorHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }, inlineClose: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' }, inlineCloseText: { color: colors.primary, fontSize: 25, lineHeight: 29 }, planImageWrap: { position: 'relative' }, coverPlaceholder: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft }, coverLoading: { position: 'absolute', inset: 0, borderRadius: 17, alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: colors.surface }, coverLoadingText: { color: colors.primary, fontSize: 11, fontWeight: '700', textAlign: 'center' }, coverGenerate: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, padding: 10 }, coverGenerateIcon: { color: colors.primary, fontSize: 24, lineHeight: 28 }, coverAction: { position: 'absolute', top: 7, right: 7, width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: colors.surface }, coverActionIcon: { color: colors.primary, fontSize: 23, fontWeight: '700' }, planContent: { gap: 7 }, planContentTools: { alignItems: 'flex-end', marginBottom: 4 }, planFooter: { marginTop: 20, paddingTop: 8 },
   introRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16, marginBottom: 20 }, introCopy: { flex: 1, minWidth: 280 }, intro: { color: colors.muted, fontSize: 16, lineHeight: 24, maxWidth: 720 }, count: { color: colors.subtle, fontSize: 12, marginTop: 6 }, message: { backgroundColor: colors.primarySoft, borderRadius: 12, padding: 13, marginBottom: 15 }, messageText: { color: colors.primary, fontSize: 13, fontWeight: '700' },
   scopeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 16 }, scopeCard: { flex: 1, minWidth: 190, padding: 16, borderRadius: 15, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }, scopeActive: { backgroundColor: colors.primary, borderColor: colors.primary }, scopeTitle: { color: colors.ink, fontSize: 14, fontWeight: '800' }, scopeTitleActive: { color: colors.inverse }, scopeBody: { color: colors.muted, fontSize: 11, marginTop: 3 }, scopeBodyActive: { color: colors.inverseMuted },
   kinds: { gap: 8, paddingVertical: 10 }, choice: { borderRadius: 999, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface, paddingHorizontal: 13, paddingVertical: 8 }, choiceActive: { backgroundColor: colors.primary, borderColor: colors.primary }, choiceText: { color: colors.muted, fontSize: 11, fontWeight: '700', textTransform: 'capitalize' }, choiceTextActive: { color: colors.inverse }, searchRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 }, searchField: { flex: 1, minWidth: 250 }, resultCount: { color: colors.muted, fontSize: 11, fontWeight: '800' }, filters: { marginVertical: 12 }, filterGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 }, specialFilters: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 12, padding: 12, borderRadius: 13, backgroundColor: colors.surfaceSoft }, filterCell: { flex: 1, minWidth: 210, gap: 5 }, filterLabel: { color: colors.ink, fontSize: 10, fontWeight: '800' },

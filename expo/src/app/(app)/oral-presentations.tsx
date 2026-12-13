@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
@@ -52,7 +52,8 @@ export default function OralPresentationsScreen() {
   const [generated, setGenerated] = useState<GeneratedMaterial | null>(null);
   const [savedId, setSavedId] = useState('');
   const [showPreviewEditor, setShowPreviewEditor] = useState(false);
-  const [picturePending, setPicturePending] = useState(false);
+  const [generatingPicture, setGeneratingPicture] = useState(false);
+  const unsavedPicture = useRef<{ id: string; image: Record<string, unknown> } | null>(null);
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [message, setMessage] = useState('');
@@ -78,70 +79,80 @@ export default function OralPresentationsScreen() {
     !Number.isInteger(Number(limit)) || Number(limit) < 30 || Number(limit) > 600 ||
     (mode === 'template' && !oralTemplateAvailable(selectedExercise));
   const document = generated?.document as OralDocument | undefined;
+  const pictureMissing = document?.exercise_type === 'picture_description' && !document.picture?.image_data_url;
+  const previewStatus = generatingPicture ? 'oral.generatingPicture'
+    : pictureMissing && savedId && !busy ? 'oral.pictureIncomplete'
+    : busy && (!savedId || pictureMissing) ? 'smart.generatingHelp'
+    : document ? 'smart.previewReady' : 'smart.previewEmpty';
+
+  async function completePicture(id: string, material: GeneratedMaterial) {
+    setGeneratingPicture(true);
+    try {
+      const cached = unsavedPicture.current;
+      const image = cached?.id === id ? cached.image : await generateLessonPlanCover(id, 'oral_presentation', 'picture');
+      if (typeof image.image_data_url !== 'string' || !image.image_data_url.startsWith('data:image/')) {
+        throw new Error(t('oral.pictureFailed'));
+      }
+      unsavedPicture.current = { id, image };
+      const updated = { ...material.document, picture: image, cover_image: image };
+      await updateGeneratedMaterial('oral_presentation', id, updated);
+      unsavedPicture.current = null;
+      setGenerated({ ...material, document: updated });
+    } catch (reason) {
+      setMessageTone('error');
+      setMessage(reason instanceof Error && reason.message === 'image_provider_credit' ? t('planView.imageProviderCredit')
+        : reason instanceof Error ? reason.message : t('oral.pictureFailed'));
+      return;
+    } finally {
+      setGeneratingPicture(false);
+    }
+    setMessageTone('success'); setMessage(t('oral.saved'));
+  }
+
+  async function saveActivity(material: GeneratedMaterial) {
+    const saved = await saveGeneratedMaterial({ ...input, generationId: material.generationId }, material.document);
+    setSavedId(saved.id);
+    if (material.document.exercise_type === 'picture_description') {
+      await completePicture(saved.id, material);
+    } else {
+      setMessageTone('success'); setMessage(t('oral.saved'));
+    }
+  }
 
   async function create() {
-    if (validation) return;
-    setBusy(true); setMessage(''); setGenerated(null); setSavedId(''); setPicturePending(false); setShowPreviewEditor(false); setVisibility('private');
+    if (busy || validation) return;
+    setBusy(true); setMessage(''); setGenerated(null); setSavedId(''); setShowPreviewEditor(false); setVisibility('private');
+    unsavedPicture.current = null;
     try {
       const result = await generateMaterial(input, undefined, selectedStudent?.name || '', selectedStudentId);
       setGenerated(result);
-      const saved = await saveGeneratedMaterial({ ...input, generationId: result.generationId }, result.document);
-      setSavedId(saved.id);
-      if (selectedExercise === 'picture_description') {
-        setPicturePending(true);
-        try {
-          const image = await generateLessonPlanCover(saved.id, 'oral_presentation', 'picture');
-          const updated = { ...result.document, picture: image, cover_image: image };
-          await updateGeneratedMaterial('oral_presentation', saved.id, updated);
-          setGenerated({ ...result, document: updated });
-          setPicturePending(false);
-        } catch (reason) {
-          setMessageTone('error'); setMessage(reason instanceof Error ? reason.message : t('oral.pictureFailed'));
-          return;
-        }
-      }
-      setMessageTone('success'); setMessage(t('oral.saved'));
-    }
-    catch (reason) {
+      await saveActivity(result);
+    } catch (reason) {
       setMessageTone('error');
       if (reason instanceof GenerationReuseError) setMessage(t('oral.similarFound'));
       else setMessage(reason instanceof Error ? reason.message : t('smart.generationFailed'));
     } finally { setBusy(false); }
   }
+
   async function save() {
-    if (!generated || savedId) return;
+    if (busy || !generated || savedId) return;
     const issues = oralDocumentIssues(generated.document, family, selectedExercise);
     if (issues.length) { setMessageTone('error'); setMessage(issues.join(' · ')); return; }
     setBusy(true); setMessage('');
-    try {
-      const saved = await saveGeneratedMaterial({ ...input, generationId: generated.generationId }, generated.document);
-      setSavedId(saved.id);
-      if (selectedExercise === 'picture_description') {
-        setPicturePending(true);
-        const image = await generateLessonPlanCover(saved.id, 'oral_presentation', 'picture');
-        const updated = { ...generated.document, picture: image, cover_image: image };
-        await updateGeneratedMaterial('oral_presentation', saved.id, updated);
-        setGenerated({ ...generated, document: updated });
-        setPicturePending(false);
-      }
-      setMessageTone('success'); setMessage(t('oral.saved'));
-    } catch (reason) { setMessageTone('error'); setMessage(reason instanceof Error ? reason.message : t('smart.saveFailed')); }
+    try { await saveActivity(generated); }
+    catch (reason) { setMessageTone('error'); setMessage(reason instanceof Error ? reason.message : t('smart.saveFailed')); }
     finally { setBusy(false); }
   }
+
   async function retryPicture() {
-    if (!savedId || !generated || document?.exercise_type !== 'picture_description') return;
+    if (busy || !savedId || !generated || document?.exercise_type !== 'picture_description') return;
     setBusy(true); setMessage('');
-    try {
-      const image = await generateLessonPlanCover(savedId, 'oral_presentation', 'picture');
-      const updated = { ...generated.document, picture: image, cover_image: image };
-      await updateGeneratedMaterial('oral_presentation', savedId, updated);
-      setGenerated({ ...generated, document: updated });
-      setPicturePending(false); setMessageTone('success'); setMessage(t('oral.saved'));
-    } catch (reason) { setMessageTone('error'); setMessage(reason instanceof Error ? reason.message : t('oral.pictureFailed')); }
+    try { await completePicture(savedId, generated); }
     finally { setBusy(false); }
   }
+
   async function generateCover() {
-    if (!savedId || !generated || picturePending || document?.exercise_type === 'picture_description') return;
+    if (busy || !savedId || !generated || document?.exercise_type === 'picture_description') return;
     setBusy(true); setMessage('');
     try {
       const cover = await generateLessonPlanCover(savedId, 'oral_presentation');
@@ -153,7 +164,7 @@ export default function OralPresentationsScreen() {
     finally { setBusy(false); }
   }
   async function edit(next: Record<string, unknown>) {
-    if (!generated) return;
+    if (busy || !generated) return;
     const issues = oralDocumentIssues(next, family, selectedExercise);
     if (issues.length) { setMessageTone('error'); setMessage(issues.join(' · ')); return; }
     setMessage('');
@@ -163,7 +174,7 @@ export default function OralPresentationsScreen() {
     } else { setGenerated({ ...generated, document: next }); setShowPreviewEditor(false); }
   }
   async function exportDocument(format: 'pdf' | 'docx', variant: 'student' | 'teacher') {
-    if (!document) return;
+    if (busy || pictureMissing || !document) return;
     setExporting(true); setMessage('');
     try {
       const detail = { oral_data: document, subject, topic, learner_stage: stage, level_or_band: level };
@@ -173,9 +184,9 @@ export default function OralPresentationsScreen() {
     finally { setExporting(false); }
   }
   async function changeVisibility() {
-    if (!savedId) return;
+    if (busy || !savedId) return;
     const next = visibility === 'public' ? 'private' : 'public';
-    if (next === 'public' && document?.exercise_type === 'picture_description' && (picturePending || !document.picture?.image_data_url)) {
+    if (next === 'public' && pictureMissing) {
       setMessageTone('error'); setMessage(t('oral.pictureRequired')); return;
     }
     setBusy(true); setMessage('');
@@ -233,25 +244,25 @@ export default function OralPresentationsScreen() {
           {mode === 'template' && !oralTemplateAvailable(selectedExercise) ? <Text style={styles.warning}>{t('oral.templateUnavailable')}</Text> : null}
         </Disclosure>
         {message === t('oral.similarFound') ? <View style={styles.actions}><Text style={styles.sectionBody}>{message}</Text><Button secondary onPress={() => { setReuseConfirmed(true); setMessage(''); }}>{t('smart.reuseConfirmYes')}</Button><Button secondary onPress={() => setMessage('')}>{t('common.cancel')}</Button></View> : null}
-        <Button disabled={busy || validation} onPress={() => void create()}>{busy ? t('smart.generating') : t('smart.generate', { tool: t('oral.title') })}</Button>
+        <Button disabled={busy || validation} onPress={() => void create()}>{generatingPicture ? t('oral.generatingPicture') : busy ? t('smart.generating') : t('smart.generate', { tool: t('oral.title') })}</Button>
         {message !== t('oral.similarFound') ? <ActionFeedback message={message} tone={messageTone} onDismiss={() => setMessage('')} /> : null}
       </Panel>
       <Panel style={styles.preview}>
-        <View style={styles.previewHeader}><View><Text style={styles.sectionTitle}>{t('smart.preview')}</Text><Text style={styles.sectionBody}>{document ? t('smart.previewReady') : busy ? t('smart.generatingHelp') : t('smart.previewEmpty')}</Text></View>{document ? <EditIconButton accessibilityLabel={t('resources.editContent')} onPress={() => setShowPreviewEditor((value) => !value)} /> : null}</View>
+        <View style={styles.previewHeader}><View><Text style={styles.sectionTitle}>{t('smart.preview')}</Text><Text accessibilityLiveRegion="polite" style={styles.sectionBody}>{t(previewStatus)}</Text></View>{document && !busy ? <EditIconButton accessibilityLabel={t('resources.editContent')} onPress={() => setShowPreviewEditor((value) => !value)} /> : null}</View>
         {document ? <ScrollView style={styles.previewScroll} contentContainerStyle={styles.previewContent}>
           <View style={styles.actions}>
-            <Button secondary disabled={exporting} onPress={() => void exportDocument('pdf', 'student')}>{t('common.downloadStudentPdf')}</Button>
-            <Button secondary disabled={exporting} onPress={() => void exportDocument('pdf', 'teacher')}>{t('common.downloadTeacherPdf')}</Button>
-            <Button secondary disabled={exporting} onPress={() => void exportDocument('docx', 'student')}>{t('common.downloadStudentWord')}</Button>
-            <Button secondary disabled={exporting} onPress={() => void exportDocument('docx', 'teacher')}>{t('common.downloadTeacherWord')}</Button>
-            {savedId ? <Button secondary disabled={busy || (visibility !== 'public' && document?.exercise_type === 'picture_description' && (picturePending || !document.picture?.image_data_url))} onPress={() => void changeVisibility()}>{t(visibility === 'public' ? 'resources.makePrivate' : 'resources.makePublic')}</Button> : null}
-            {savedId && document.exercise_type !== 'picture_description' ? <Button secondary disabled={busy || picturePending} onPress={() => void generateCover()}>{t(document.cover_image?.image_data_url ? 'planView.regenerateImage' : 'planView.generateImage')}</Button> : null}
-            {savedId ? <Button secondary onPress={() => router.push({ pathname: '/resources', params: { kind: 'oral_presentation', scope: 'mine', resourceId: savedId, from: 'smart-tools', tool: 'oral_presentation', returnNonce: String(Date.now()) } })}>{t('oral.openSaved')}</Button> : null}
-            {savedId && document.exercise_type === 'picture_description' ? <Button secondary disabled={busy} onPress={() => void retryPicture()}>{t(picturePending ? 'oral.retryPicture' : 'planView.regenerateImage')}</Button> : null}
-            {savedId && !picturePending ? <Button onPress={() => router.push({ pathname: '/resources', params: { kind: 'oral_presentation', scope: 'mine', resourceId: savedId, assign: '1', from: 'smart-tools', tool: 'oral_presentation', returnNonce: String(Date.now()) } })}>{t('resources.assignToStudent')}</Button> : !savedId ? <Button disabled={busy} onPress={() => void save()}>{t('smart.retrySave')}</Button> : null}
+            <Button secondary disabled={busy || pictureMissing || exporting} onPress={() => void exportDocument('pdf', 'student')}>{t('common.downloadStudentPdf')}</Button>
+            <Button secondary disabled={busy || pictureMissing || exporting} onPress={() => void exportDocument('pdf', 'teacher')}>{t('common.downloadTeacherPdf')}</Button>
+            <Button secondary disabled={busy || pictureMissing || exporting} onPress={() => void exportDocument('docx', 'student')}>{t('common.downloadStudentWord')}</Button>
+            <Button secondary disabled={busy || pictureMissing || exporting} onPress={() => void exportDocument('docx', 'teacher')}>{t('common.downloadTeacherWord')}</Button>
+            {savedId ? <Button secondary disabled={busy || (visibility !== 'public' && pictureMissing)} onPress={() => void changeVisibility()}>{t(visibility === 'public' ? 'resources.makePrivate' : 'resources.makePublic')}</Button> : null}
+            {savedId && document.exercise_type !== 'picture_description' ? <Button secondary disabled={busy} onPress={() => void generateCover()}>{t(document.cover_image?.image_data_url ? 'planView.regenerateImage' : 'planView.generateImage')}</Button> : null}
+            {savedId ? <Button secondary disabled={busy} onPress={() => router.push({ pathname: '/resources', params: { kind: 'oral_presentation', scope: 'mine', resourceId: savedId, from: 'smart-tools', tool: 'oral_presentation', returnNonce: String(Date.now()) } })}>{t('oral.openSaved')}</Button> : null}
+            {savedId && document.exercise_type === 'picture_description' ? <Button secondary disabled={busy} onPress={() => void retryPicture()}>{t(pictureMissing ? 'oral.retryPicture' : 'planView.regenerateImage')}</Button> : null}
+            {savedId && !pictureMissing ? <Button disabled={busy} onPress={() => router.push({ pathname: '/resources', params: { kind: 'oral_presentation', scope: 'mine', resourceId: savedId, assign: '1', from: 'smart-tools', tool: 'oral_presentation', returnNonce: String(Date.now()) } })}>{t('resources.assignToStudent')}</Button> : !savedId ? <Button disabled={busy} onPress={() => void save()}>{t('smart.retrySave')}</Button> : null}
           </View>
-          {showPreviewEditor ? <ResourceEditor document={generated!.document} onApply={(next) => void edit(next)} /> : null}
-          <View style={styles.document}><Text style={styles.documentTitle}>{document.title}</Text><Text style={styles.body}>{document.student_instructions}</Text>{document.cover_image?.image_data_url ? <Image source={{ uri: document.cover_image.image_data_url }} style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: 12 }} contentFit="cover" /> : null}{document.picture?.image_data_url ? <Image source={{ uri: document.picture.image_data_url }} style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: 12 }} contentFit="contain" /> : null}{document.stimulus ? <Text style={styles.stimulus}>{document.stimulus}</Text> : null}<Text style={styles.body}>{document.expected_response}</Text><Text style={styles.heading}>{t('oral.rubric')}</Text>{document.rubric.map((criterion) => <Text key={criterion.id} style={styles.body}>{criterion.label} · {criterion.max_score}</Text>)}</View>
+          {showPreviewEditor && !busy ? <ResourceEditor document={generated!.document} onApply={(next) => void edit(next)} /> : null}
+          <View style={styles.document}><Text style={styles.documentTitle}>{document.title}</Text><Text style={styles.body}>{document.student_instructions}</Text>{document.exercise_type !== 'picture_description' && document.cover_image?.image_data_url ? <Image source={{ uri: document.cover_image.image_data_url }} style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: 12 }} contentFit="cover" /> : null}{document.picture?.image_data_url ? <Image source={{ uri: document.picture.image_data_url }} style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: 12 }} contentFit="contain" /> : null}{document.stimulus ? <Text style={styles.stimulus}>{document.stimulus}</Text> : null}<Text style={styles.body}>{document.expected_response}</Text><Text style={styles.heading}>{t('oral.rubric')}</Text>{document.rubric.map((criterion) => <Text key={criterion.id} style={styles.body}>{criterion.label} · {criterion.max_score}</Text>)}</View>
           {savedId && mode === 'ai' ? <GenerationIntentQuestion resourceType="oral_presentation" resourceId={savedId} surface="generation_preview" /> : null}
         </ScrollView> : <View style={styles.emptyPreview} accessibilityLiveRegion="polite">{busy ? <ActivityIndicator size="large" color={colors.primary} /> : <Text style={styles.emptyIcon}>🎙️</Text>}<Text style={styles.emptyTitle}>{t(busy ? 'smart.generating' : 'smart.ready')}</Text><Text style={styles.emptyBody}>{t(busy ? 'smart.generatingHelp' : 'smart.readyHelp')}</Text></View>}
       </Panel>
