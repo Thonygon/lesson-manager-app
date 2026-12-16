@@ -95,7 +95,7 @@ export default function ProfileScreen() {
         <Button disabled={savingPassword || !newPassword || !confirmPassword} onPress={() => void savePassword()}>{savingPassword ? t('common.saving') : t('profile.savePassword')}</Button>
         <ActionFeedback message={securityMessage} onDismiss={(shown) => setSecurityMessage((current) => current === shown ? '' : current)} tone={securityTone} />
       </Disclosure>
-      <Disclosure title={t('profile.deleteTitle')} summary={t('profile.deleteWarning')}><Button secondary onPress={() => router.push('/help?from=%2Fprofile&kind=privacy_rights&scope=erasure')}>{t('profile.deleteAction')}</Button></Disclosure>
+      <Disclosure title={t('profile.deleteTitle')} summary={t('profile.deleteWarning')}><Button secondary onPress={() => router.push('/account-deletion')}>{t('profile.deleteAction')}</Button></Disclosure>
     </View></View>
   </AppShell>;
 }

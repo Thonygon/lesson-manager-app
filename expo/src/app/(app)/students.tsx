@@ -130,7 +130,7 @@ function LearningView({ workspace, studentName, linkedStudentId, rosterStudentId
   const [exposureIds, setExposureIds] = useState<Map<string, string>>(new Map());
   const [selectedResourceKey, setSelectedResourceKey] = useState('');
   const [rejectingResource, setRejectingResource] = useState<{ recommendation: TeacherObjectiveRecommendation; resource: PublicResource; exposureId: string } | null>(null);
-  const [lastRejection, setLastRejection] = useState<{ exposureId: string; contextKey: string } | null>(null);
+  const [lastRejectionByCard, setLastRejectionByCard] = useState(new Map<string, { exposureId: string; contextKey: string }>());
   const [resourceActionBusy, setResourceActionBusy] = useState(false);
   const [activeConnection, setActiveConnection] = useState<TeacherConnection | null>(null);
   const [learningTab, setLearningTab] = useState<'assignments' | 'programs' | 'recommendations'>(initialTab === 'reviews' ? 'assignments' : initialTab);
@@ -197,18 +197,26 @@ function LearningView({ workspace, studentName, linkedStudentId, rosterStudentId
       const response = await saveTeacherRelevanceFeedback(exposureId, 'reject', reason);
       const contextKey = response.contextKey || teacherFeedbackKey(studentUserId, recommendation, resource);
       setHiddenFeedback((current) => new Set([...current, contextKey]));
-      setLastRejection({ exposureId, contextKey }); setSelectedResourceKey(''); setRejectingResource(null);
+      const cardKey = `${studentUserId}:${recommendation.id}`;
+      setLastRejectionByCard((current) => new Map(current).set(cardKey, { exposureId, contextKey }));
+      setSelectedResourceKey(''); setRejectingResource(null);
       setActionMessage(t('students.recommendationHidden'));
     } catch (error) { setActionMessage(error instanceof Error ? error.message : t('students.recommendationFeedbackUnavailable')); }
     finally { setResourceActionBusy(false); }
   };
-  const undoRejection = async () => {
+  const undoRejection = async (cardKey: string) => {
+    const lastRejection = lastRejectionByCard.get(cardKey);
     if (!lastRejection || resourceActionBusy) return;
     setResourceActionBusy(true); setActionMessage('');
     try {
       await saveTeacherRelevanceFeedback(lastRejection.exposureId, 'undo');
       setHiddenFeedback((current) => { const next = new Set(current); next.delete(lastRejection.contextKey); return next; });
-      setLastRejection(null); setActionMessage(t('students.recommendationRestored'));
+      setLastRejectionByCard((current) => {
+        const next = new Map(current);
+        next.delete(cardKey);
+        return next;
+      });
+      setActionMessage(t('students.recommendationRestored'));
     } catch (error) { setActionMessage(error instanceof Error ? error.message : t('students.recommendationFeedbackUnavailable')); }
     finally { setResourceActionBusy(false); }
   };
@@ -338,8 +346,8 @@ function LearningView({ workspace, studentName, linkedStudentId, rosterStudentId
     {learningTab === 'recommendations' ? <>
       <View style={styles.recommendationHeading}><View><View style={styles.recommendationTitleWithHelp}><Text style={styles.sectionTitle}>{t('students.recommendations')}</Text><HelpIcon title={t('transparency.howRecommendationsWork')}>{[t('transparency.teacherSectionScope'), t('transparency.teacherChallenge')].join('\n\n')}</HelpIcon></View><Text style={styles.sectionBody}>{t('students.recommendationsHelp')}</Text>{affinityMode !== 'checking' ? <Text style={styles.sectionBody}>{t(affinityMode === 'python' ? 'students.affinityPythonMode' : 'students.affinityLocalMode')}</Text> : null}</View><Text style={styles.evidenceBadge}>{t('students.evidenceBased')}</Text></View>
       {actionMessage ? <Text style={styles.actionMessage}>{actionMessage}</Text> : null}
-      {lastRejection ? <Button secondary disabled={resourceActionBusy} onPress={() => void undoRejection()}>{t('students.undoRecommendationHide')}</Button> : null}
       {feedbackError ? <Panel><Text style={styles.actionMessage}>{t('students.recommendationFeedbackUnavailable')}</Text><Button onPress={() => setFeedbackRetry((value) => value + 1)}>{t('students.retryRecommendations')}</Button></Panel> : recommendationLoading || !recommendationLoaded || !feedbackLoaded ? <LoadingState /> : filteredRecommendations.length ? <View style={styles.recommendationGrid}>{filteredRecommendations.map((recommendation) => {
+        const cardKey = `${studentUserId}:${recommendation.id}`;
         const matches = resourcesFor(recommendation);
         const evidence = [recommendation.programTitle, recommendation.progressPercent === null ? '' : t('students.programProgressEvidence', { value: recommendation.progressPercent }), recommendation.recentScore === null ? '' : t('students.recentScoreEvidence', { value: Math.round(recommendation.recentScore) }), recommendation.attempts > 1 ? t('students.attemptEvidence', { count: recommendation.attempts }) : ''].filter(Boolean).join(' · ');
         return <Panel key={recommendation.id} style={[styles.recommendation, recommendation.priority === 'high' && styles.recommendationHigh]}>
@@ -371,7 +379,12 @@ function LearningView({ workspace, studentName, linkedStudentId, rosterStudentId
               })}</View>
             </View> : null;
           })}</View> : <Text style={styles.resourceMatchEmpty}>{t('students.noResourceMatches')}</Text>}
-          <View style={styles.recommendationActions}><Button secondary onPress={() => router.push({ pathname: '/resources', params: { query: recommendation.topic, subject: recommendation.subject, from: 'student-recommendations', student: studentUserId } })}>{t('students.findResources')}</Button><Button onPress={() => { recordAction(recommendation, 'prefill'); router.push({ pathname: '/smart-tools', params: { tool: recommendation.tool, subject: recommendation.subject, topic: recommendation.topic, student: studentName, studentId: studentUserId, stage: recommendation.stage, level: recommendation.level, programId: String(recommendation.programId || ''), programTopicId: String(recommendation.topicId || '') } }); }}>{t('students.createPractice')}</Button>{recommendation.topicId && recommendation.programAssignmentId ? <Button secondary disabled={Boolean(programBusy)} onPress={() => void markRecommendationDone(recommendation)}>{programBusy === `recommendation:${recommendation.id}` ? t('common.saving') : t('students.markDone')}</Button> : null}</View>
+          <View style={styles.recommendationActions}>
+            <Button secondary onPress={() => router.push({ pathname: '/resources', params: { query: recommendation.topic, subject: recommendation.subject, from: 'student-recommendations', student: studentUserId } })}>{t('students.findResources')}</Button>
+            <Button onPress={() => { recordAction(recommendation, 'prefill'); router.push({ pathname: '/smart-tools', params: { tool: recommendation.tool, subject: recommendation.subject, topic: recommendation.topic, student: studentName, studentId: studentUserId, stage: recommendation.stage, level: recommendation.level, programId: String(recommendation.programId || ''), programTopicId: String(recommendation.topicId || '') } }); }}>{t('students.createPractice')}</Button>
+            {recommendation.topicId && recommendation.programAssignmentId ? <Button secondary disabled={Boolean(programBusy)} onPress={() => void markRecommendationDone(recommendation)}>{programBusy === `recommendation:${recommendation.id}` ? t('common.saving') : t('students.markDone')}</Button> : null}
+            {lastRejectionByCard.has(cardKey) ? <Button secondary disabled={resourceActionBusy} onPress={() => void undoRejection(cardKey)}>{t('students.undoRecommendationHide')}</Button> : null}
+          </View>
         </Panel>;
       })}</View> : <Panel style={styles.recommendation}><Text style={styles.recommendationTitle}>{t('students.recReadyTitle')}</Text><Text style={styles.recommendationBody}>{t('students.recReadyBody')}</Text></Panel>}
       <Panel style={styles.historyPanel}><Text style={styles.sectionTitle}>{t('students.progressBySubject')}</Text>{subjectRows.length ? subjectRows.filter(([name]) => learningSubject === '__all__' || name === learningSubject).map(([name, stats]) => { const avg = stats.scored.length ? Math.round(stats.scored.reduce((a, b) => a + b, 0) / stats.scored.length) : null; return <View key={name} style={styles.progressRow}><View style={styles.progressCopy}><Text style={styles.historyTitle}>{name}</Text><Text style={styles.historyMeta}>{t('students.progressSummary', { completed: stats.completed, count: stats.count, average: avg === null ? '—' : `${avg}%` })}</Text></View><View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${stats.count ? stats.completed / stats.count * 100 : 0}%` }]} /></View></View>; }) : <Text style={styles.emptyText}>{t('students.noAssignments')}</Text>}</Panel>

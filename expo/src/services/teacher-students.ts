@@ -30,7 +30,7 @@ async function completedProactiveResources(studentUserId: string): Promise<{ kin
   const { data, error } = await client.auth.getSession();
   if (error || !data.session?.access_token) return [];
   try {
-    const response = await fetch('/api/student-resource-signals', { method: 'POST', headers: { Authorization: `Bearer ${data.session.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ studentId: studentUserId }) });
+    const response = await fetch(hostingApiUrl('/api/student-resource-signals'), { method: 'POST', headers: { Authorization: `Bearer ${data.session.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ studentId: studentUserId }) });
     if (!response.ok) return [];
     const payload = await response.json() as { completed?: { kind: string; id: string }[] };
     return Array.isArray(payload.completed) ? payload.completed : [];

@@ -1,13 +1,19 @@
 {
   "cli": {
-    "version": "24.3.0"
+    "version": "24.3.0",
+    "appVersionSource": "remote"
   },
   "build": {
     "preview": {
       "distribution": "internal",
+      "environment": "preview",
       "env": { "EXPO_PUBLIC_HOSTING_URL": "https://app.masterclassio.com" }
     },
     "production": {
+      "distribution": "store",
+      "environment": "production",
+      "autoIncrement": true,
+      "android": { "buildType": "app-bundle" },
       "env": { "EXPO_PUBLIC_HOSTING_URL": "https://app.masterclassio.com" }
     }
   }

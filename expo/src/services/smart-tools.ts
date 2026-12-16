@@ -1,3 +1,4 @@
+import { hostingApiUrl } from '@/lib/hosting-api-url';
 import { hasCustomBranding } from '@/services/branding';
 import { requireSupabase } from '@/lib/supabase';
 import { programTopicRow, programUnitRow } from './program-storage';
@@ -21,7 +22,7 @@ export type GeneratedMaterial = { document: Record<string, unknown>; model: stri
 async function generationFeedbackRequest(path: string, body?: Record<string, unknown>) {
   const client = requireSupabase(); const { data, error } = await client.auth.getSession();
   if (error || !data.session) throw error ?? new Error('Your session has expired.');
-  const response = await fetch(`/api/generation-feedback${path}`, { method: body ? 'POST' : 'GET', headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), Authorization: `Bearer ${data.session.access_token}` }, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+  const response = await fetch(hostingApiUrl(`/api/generation-feedback${path}`), { method: body ? 'POST' : 'GET', headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), Authorization: `Bearer ${data.session.access_token}` }, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
   const payload = await response.json().catch(() => ({})) as { error?: string; eligible?: boolean; generationId?: string; satisfied?: boolean | null; reason?: string | null };
   if (!response.ok) throw new Error(payload.error || 'Generation feedback is unavailable.');
   return payload;
@@ -111,7 +112,7 @@ export async function getSimilarTeachingResources(input: SmartToolInput): Promis
 export async function generateMaterial(input: SmartToolInput, onProgress?: (message: string) => void, studentNameForRedaction = '', studentIdForEvidence = ''): Promise<GeneratedMaterial> {
   const client = requireSupabase(); const { data, error } = await client.auth.getSession(); if (error || !data.session) throw error ?? new Error('Sign in to generate teaching material.');
   const request = async (body: Record<string, unknown>): Promise<GeneratedMaterial> => {
-    const response = await fetch('/api/generate', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}` }, body: JSON.stringify({ ...body, studentNameForRedaction, studentIdForEvidence }) });
+    const response = await fetch(hostingApiUrl('/api/generate'), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}` }, body: JSON.stringify({ ...body, studentNameForRedaction, studentIdForEvidence }) });
     const payload = await response.json().catch(() => ({})) as GeneratedMaterial & { error?: string; code?: string; phase?: string; operationId?: string; matches?: GenerationMatch[] };
     if (response.status === 409 && payload.matches?.length) throw new GenerationReuseError(payload.matches, payload.error || 'Similar resources already exist.');
     if (!response.ok) throw new GenerationRequestError(response.status, payload.code || (response.status >= 500 ? 'generation_failed' : 'request_failed'), payload.phase || '', payload.error, payload.operationId);
@@ -131,7 +132,7 @@ export async function generateProgramUnit(input: SmartToolInput, skeleton: Recor
   const units = Array.isArray(skeleton.units) ? skeleton.units as Record<string, unknown>[] : [];
   const unit = units[unitIndex];
   if (!unit || !Number.isSafeInteger(unitIndex) || unitIndex < 0) throw new Error('Choose a valid program unit.');
-  const response = await fetch('/api/generate', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}` }, body: JSON.stringify({ ...input, programPhase: 'unit', programSkeleton: skeleton, programUnitIndex: unitIndex, reuseConfirmed: true, studentNameForRedaction, studentIdForEvidence }) });
+  const response = await fetch(hostingApiUrl('/api/generate'), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}` }, body: JSON.stringify({ ...input, programPhase: 'unit', programSkeleton: skeleton, programUnitIndex: unitIndex, reuseConfirmed: true, studentNameForRedaction, studentIdForEvidence }) });
   const payload = await response.json().catch(() => ({})) as GeneratedMaterial & { error?: string; code?: string; phase?: string; operationId?: string };
   if (!response.ok) throw new GenerationRequestError(response.status, payload.code || 'generation_failed', payload.phase || '', payload.error, payload.operationId);
   const details = payload.document;

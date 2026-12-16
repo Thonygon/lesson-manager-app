@@ -28,6 +28,7 @@ const client = {
   },
 };
 const { loadTeacherRecommendationModel, rankTeacherResources } = load('src/services/teacher-recommendations.ts', {
+  '@/lib/hosting-api-url': { hostingApiUrl: (path) => path },
   '@/lib/supabase': { requireSupabase: () => client },
   '@/services/resource-library': { getResourceLibrary: async () => ({ resources: [], unavailable: [] }) },
   '@/services/student-recommendation-topic-alignment': alignment,

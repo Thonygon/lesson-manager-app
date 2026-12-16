@@ -16,6 +16,7 @@ const client = {
 };
 const localModule = { exports: {} };
 new Function('module', 'exports', 'require', compiled)(localModule, localModule.exports, (specifier) => {
+  if (specifier === '@/lib/hosting-api-url') return { hostingApiUrl: (path) => path };
   if (specifier === '@/lib/supabase') return { requireSupabase: () => client };
   if (specifier === './program-storage') return { programTopicRow: () => ({}), programUnitRow: () => ({}) };
   if (specifier === '../shared/program-structure') return { nextProgramSequenceOrder: (level, order) => (order || ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].indexOf(level) + 1) + 1 };

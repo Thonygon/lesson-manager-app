@@ -21,6 +21,16 @@ Password recovery uses Supabase's reset email. Add `https://app.masterclassio.co
 
 The client ID is public. Keep the client secret in the existing Supabase Google provider configuration; never put it in an `EXPO_PUBLIC_` variable. If the Google client is in Testing mode, only configured test users can sign in.
 
+## Native beta and store builds
+
+Classio uses `com.masterclassio.app` for the iOS bundle identifier and Android package. Confirm availability in App Store Connect and Google Play Console before the first upload. EAS uses remote build numbers and increments them for the store profile. The `preview` profile uses the existing preview environment for internal builds. The `production` profile uses the production environment and outputs an Android App Bundle.
+
+Each EAS Build environment needs `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for the selected backend. Set public client variables only in the mobile configuration. Expo Hosting deployments continue to use the environment described below.
+
+Add `classio://auth-callback` and `classio://reset-password` to the Supabase Auth redirect allowlist alongside the existing web redirects. In a signed or internal build, verify signup confirmation, password recovery and magic links with the email opened on the device that requested it. Android also offers Google through the system browser using PKCE. The first iOS candidate uses email while the equivalent Apple sign-in option is pending. Existing web sign-in continues to offer Google.
+
+Use `eas build --platform android --profile preview` for an installable internal Android build. Once credentials are ready, use the `production` profile for the Google Play and TestFlight candidates. Before requesting review, verify account deletion, store privacy declarations, and the teacher and student flows on devices. [Expo build and submission guide](https://docs.expo.dev/deploy/submit-to-app-stores/)
+
 ## EAS Hosting
 
 ```bash

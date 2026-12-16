@@ -148,6 +148,14 @@ jobs:
       - name: Verify first-login legal acceptance gate
         run: node scripts/check-choose-role-legal-gate.cjs
 
+      - name: Verify Expo API URLs on web and mobile
+        run: node scripts/check-hosting-api-url.cjs
+
+      - name: Verify mobile authentication callbacks
+        run: |
+          node scripts/check-native-auth-callback.cjs
+          node scripts/check-password-recovery.cjs
+
       - name: Verify Google Calendar inbound event handling
         run: node scripts/check-google-calendar-inbound.cjs
 

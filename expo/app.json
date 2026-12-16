@@ -1,14 +1,17 @@
 {
   "expo": {
-    "name": "Classio",
+    "name": "Master Classio",
     "slug": "classio",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/classio-icon.png",
     "scheme": "classio",
     "userInterfaceStyle": "automatic",
-    "ios": {},
+    "ios": {
+      "bundleIdentifier": "com.masterclassio.app"
+    },
     "android": {
+      "package": "com.masterclassio.app",
       "adaptiveIcon": {
         "backgroundColor": "#EFF6FF",
         "foregroundImage": "./assets/images/classio-icon.png"

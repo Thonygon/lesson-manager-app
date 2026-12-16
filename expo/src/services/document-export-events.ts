@@ -1,10 +1,11 @@
+import { hostingApiUrl } from '@/lib/hosting-api-url';
 import { requireSupabase } from '@/lib/supabase';
 
 export type DocumentKind = 'lesson_plan' | 'worksheet' | 'exam' | 'oral_presentation' | 'cv' | 'cover_letter' | 'student_report' | 'student_history' | 'dashboard_report' | 'other';
 export type ExportVariant = 'full' | 'student' | 'teacher' | 'answers';
 
 async function sendExportEvent(token: string, payload: Record<string, unknown>): Promise<void> {
-  const response = await fetch('/api/document-export-event', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+  const response = await fetch(hostingApiUrl('/api/document-export-event'), { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
   if (!response.ok) {
     const result = await response.json().catch(() => null) as { error?: string } | null;
     throw new Error(result?.error || 'Document export could not be recorded. Try again.');

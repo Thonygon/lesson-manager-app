@@ -613,6 +613,7 @@ Object.assign(tr, helpTranslations.tr);
 Object.assign(en, {
   'profile.deleteTitle': 'Request account deletion',
   'profile.deleteWarning': 'Open a private request. Your account and records remain available while we verify and handle it.',
+  'profile.deleteContact': 'If you cannot sign in, contact Classio about deleting your account and associated data.',
   'profile.deleteAction': 'Request deletion',
   'profile.deleteRequestTitle': 'Account deletion request',
   'profile.deleteRequestDescription': 'I request review and deletion of my Classio account data. Please tell me what can be deleted and what must be retained.',
@@ -620,6 +621,7 @@ Object.assign(en, {
 Object.assign(es, {
   'profile.deleteTitle': 'Solicitar eliminación de cuenta',
   'profile.deleteWarning': 'Abre una solicitud privada. Tu cuenta y tus registros siguen disponibles mientras la verificamos y tramitamos.',
+  'profile.deleteContact': 'Si no puedes iniciar sesión, contacta con Classio para solicitar la eliminación de tu cuenta y los datos asociados.',
   'profile.deleteAction': 'Solicitar eliminación',
   'profile.deleteRequestTitle': 'Solicitud de eliminación de cuenta',
   'profile.deleteRequestDescription': 'Solicito la revisión y eliminación de los datos de mi cuenta de Classio. Indíquenme qué se puede eliminar y qué se debe conservar.',
@@ -627,6 +629,7 @@ Object.assign(es, {
 Object.assign(tr, {
   'profile.deleteTitle': 'Hesap silme talebi',
   'profile.deleteWarning': 'Özel bir talep açın. Talebiniz doğrulanıp işlenirken hesabınız ve kayıtlarınız erişilebilir kalır.',
+  'profile.deleteContact': 'Giriş yapamıyorsanız hesabınızın ve ilişkili verilerinizin silinmesi için Classio ile iletişime geçin.',
   'profile.deleteAction': 'Silme talebi oluştur',
   'profile.deleteRequestTitle': 'Hesap silme talebi',
   'profile.deleteRequestDescription': 'Classio hesap verilerimin incelenmesini ve silinmesini talep ediyorum. Hangi verilerin silinebileceğini ve hangilerinin saklanması gerektiğini bildiriniz.',
@@ -822,6 +825,9 @@ Object.assign(tr, { 'smart.discardUnsaved': 'Üretimi sil', 'smart.discarded': '
 Object.assign(en, { 'student.scoreRefreshPending': 'A corrected answer key could not update this score yet. Your previous attempt is still available.' });
 Object.assign(es, { 'student.scoreRefreshPending': 'La clave corregida todavía no pudo actualizar esta calificación. Tu intento anterior sigue disponible.' });
 Object.assign(tr, { 'student.scoreRefreshPending': 'Düzeltilen cevap anahtarı bu puanı henüz güncelleyemedi. Önceki denemeniz hâlâ kullanılabilir.' });
+Object.assign(en, { 'auth.callbackInvalid': 'This sign-in link could not be used. Request a new link on this device and try again.' });
+Object.assign(es, { 'auth.callbackInvalid': 'No se pudo usar el enlace de acceso. Solicita otro desde este dispositivo y vuelve a intentarlo.' });
+Object.assign(tr, { 'auth.callbackInvalid': 'Bu giriş bağlantısı kullanılamadı. Bu cihazdan yeni bir bağlantı isteyip tekrar deneyin.' });
 Object.assign(en, { 'auth.forgotPassword': 'Forgot your password?', 'auth.resetIntro': 'Enter your email and we will send a link to set a new password.', 'auth.sendReset': 'Send reset link', 'auth.resetSent': 'If this email has a Classio account, a password reset link is on its way.', 'auth.backToSignIn': 'Back to sign in', 'auth.resetTitle': 'Set a new password', 'auth.resetInvalid': 'This recovery link is invalid or has expired. Request a new one from sign in.', 'auth.resetNewIntro': 'Choose a new password with at least 8 characters.', 'auth.newPassword': 'New password', 'auth.confirmPassword': 'Confirm password', 'auth.saveNewPassword': 'Save new password', 'auth.resetLength': 'Use at least 8 characters.', 'auth.resetMismatch': 'The passwords do not match.', 'auth.resetDone': 'Your password was changed. Sign in with your new password.' });
 Object.assign(es, { 'auth.forgotPassword': '¿Olvidaste tu contraseña?', 'auth.resetIntro': 'Ingresa tu correo y te enviaremos un enlace para crear una contraseña nueva.', 'auth.sendReset': 'Enviar enlace', 'auth.resetSent': 'Si este correo tiene una cuenta de Classio, recibirá un enlace para restablecer la contraseña.', 'auth.backToSignIn': 'Volver a iniciar sesión', 'auth.resetTitle': 'Crea una contraseña nueva', 'auth.resetInvalid': 'Este enlace no es válido o venció. Solicita uno nuevo desde el inicio de sesión.', 'auth.resetNewIntro': 'Elige una contraseña nueva de al menos 8 caracteres.', 'auth.newPassword': 'Contraseña nueva', 'auth.confirmPassword': 'Confirmar contraseña', 'auth.saveNewPassword': 'Guardar contraseña', 'auth.resetLength': 'Usa al menos 8 caracteres.', 'auth.resetMismatch': 'Las contraseñas no coinciden.', 'auth.resetDone': 'Tu contraseña cambió. Inicia sesión con la nueva contraseña.' });
 Object.assign(tr, { 'auth.forgotPassword': 'Şifreni mi unuttun?', 'auth.resetIntro': 'E-posta adresini gir; yeni şifre belirlemen için bağlantı gönderelim.', 'auth.sendReset': 'Sıfırlama bağlantısı gönder', 'auth.resetSent': 'Bu e-posta adresiyle bir Classio hesabı varsa şifre sıfırlama bağlantısı gönderilecektir.', 'auth.backToSignIn': 'Girişe dön', 'auth.resetTitle': 'Yeni şifre belirle', 'auth.resetInvalid': 'Bu kurtarma bağlantısı geçersiz veya süresi dolmuş. Giriş ekranından yenisini iste.', 'auth.resetNewIntro': 'En az 8 karakterden oluşan yeni bir şifre seç.', 'auth.newPassword': 'Yeni şifre', 'auth.confirmPassword': 'Şifreyi onayla', 'auth.saveNewPassword': 'Yeni şifreyi kaydet', 'auth.resetLength': 'En az 8 karakter kullan.', 'auth.resetMismatch': 'Şifreler eşleşmiyor.', 'auth.resetDone': 'Şifren değiştirildi. Yeni şifrenle giriş yap.' });

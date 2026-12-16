@@ -1,3 +1,4 @@
+import { hostingApiUrl } from '@/lib/hosting-api-url';
 import { hasCustomBranding } from '@/services/branding';
 import { requireSupabase } from '@/lib/supabase';
 import { hasUsablePracticeQuestions, materialFromAssignment } from '@/services/student-practice';
@@ -235,7 +236,7 @@ export async function refreshResourceScores(kind: 'worksheet' | 'exam', id: stri
   if (!accessToken) throw new Error('Your Classio session has expired.');
   let cursor = 0;
   do {
-    const response = await fetch('/api/practice-regrade', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` }, body: JSON.stringify({ kind: 'resource', resourceKind: kind, resourceId: id, cursor }) });
+    const response = await fetch(hostingApiUrl('/api/practice-regrade'), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` }, body: JSON.stringify({ kind: 'resource', resourceKind: kind, resourceId: id, cursor }) });
     const result = await response.json().catch(() => null) as { nextCursor?: number | null; error?: string } | null;
     if (!response.ok) throw new Error(result?.error || 'Previous student scores could not be refreshed.');
     const next = Number(result?.nextCursor || 0);
@@ -247,7 +248,7 @@ export async function refreshResourceScores(kind: 'worksheet' | 'exam', id: stri
 export async function refineResourceContent(kind: 'plan' | 'worksheet' | 'exam', id: string, prompt: string): Promise<Record<string, unknown>> {
   const { data } = await requireSupabase().auth.getSession();
   if (!data.session?.access_token) throw new Error('Your Classio session has expired.');
-  const response = await fetch('/api/resource-refine', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}` }, body: JSON.stringify({ kind, id, prompt }) });
+  const response = await fetch(hostingApiUrl('/api/resource-refine'), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}` }, body: JSON.stringify({ kind, id, prompt }) });
   const result = await response.json() as { document?: Record<string, unknown>; error?: string };
   if (!response.ok || !result.document) throw new Error(result.error || 'Classio could not refine this resource.');
   return result.document;
@@ -256,7 +257,7 @@ export async function refineResourceContent(kind: 'plan' | 'worksheet' | 'exam',
 export async function generateLessonPlanCover(id: string, kind: 'plan' | 'worksheet' | 'exam' | 'oral_presentation' = 'plan', purpose: 'cover' | 'picture' = 'cover'): Promise<Record<string, unknown>> {
   const { data } = await requireSupabase().auth.getSession();
   if (!data.session?.access_token) throw new Error('Your Classio session has expired.');
-  const response = await fetch('/api/lesson-plan-cover', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}` }, body: JSON.stringify({ id, kind, purpose }) });
+  const response = await fetch(hostingApiUrl('/api/lesson-plan-cover'), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}` }, body: JSON.stringify({ id, kind, purpose }) });
   const result = await response.json() as { cover_image?: Record<string, unknown>; error?: string; code?: string };
   if (!response.ok || !result.cover_image) throw new Error(result.code === 'image_provider_credit' ? 'image_provider_credit' : result.error || 'Classio could not generate the image.');
   const cover = result.cover_image;

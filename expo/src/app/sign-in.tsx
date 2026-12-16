@@ -1,7 +1,7 @@
 import { BackLink } from '@/components/back-link';
 import { Redirect, router, useLocalSearchParams, type Href } from 'expo-router';
 import Head from 'expo-router/head';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Image, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -18,7 +18,7 @@ import { legalAgreementUrl, privacyNoticeUrl, storageNoticeUrl } from '@/lib/pri
 import { currentEducationIntent, educationIntentDestination, rememberEducationIntent } from '@/lib/education-intent';
 
 export default function SignInScreen() {
-  const educationParams = useLocalSearchParams<{ education?: string; subject?: string }>();
+  const educationParams = useLocalSearchParams<{ education?: string; subject?: string; accountDeletion?: string }>();
   const { width } = useWindowDimensions();
   const [webWidth, setWebWidth] = useState<number | null>(null);
   // The OAuth redirect result is consumed once after browser navigation.
@@ -39,10 +39,13 @@ export default function SignInScreen() {
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState<string | null>(null); const [messageTone, setMessageTone] = useState<'success' | 'error'>('error'); const [messageContext, setMessageContext] = useState<'password' | 'magic' | 'google'>('password');
   const [submitting, setSubmitting] = useState(false);
+  const [returnToDeletion, setReturnToDeletion] = useState(false);
+  const accountDeletion = educationParams.accountDeletion === '1' || returnToDeletion;
   useEffect(() => { if (educationParams.education) rememberEducationIntent(educationParams.education, educationParams.subject); }, [educationParams.education, educationParams.subject]);
-  const afterSignIn = () => educationIntentDestination() || '/home';
+  const afterSignIn = useCallback(() => accountDeletion ? '/account-deletion' : educationIntentDestination() || '/home', [accountDeletion]);
   const educationRedirect = () => {
     if (Platform.OS !== 'web') return undefined;
+    if (accountDeletion) return `${window.location.origin}/sign-in?accountDeletion=1`;
     const intent = currentEducationIntent();
     if (!intent) return undefined;
     const query = new URLSearchParams({ education: intent.publicId });
@@ -57,23 +60,27 @@ export default function SignInScreen() {
     // A restored session can finish loading after the Google redirect. In that
     // case the user is already signed in, so the callback must not show an
     // error while the authenticated route is opening.
-    if (user) return;
+    if (user) {
+      if (response.accountDeletion) router.replace('/account-deletion');
+      return;
+    }
     if (response.error || !response.token || !response.nonce) {
       setMessageTone('error'); setMessageContext('google'); setMessage(response.error || 'Google sign-in failed.');
       return;
     }
-    startHomeIntro();
+    if (response.accountDeletion) setReturnToDeletion(true);
+    else startHomeIntro();
     setSubmitting(true);
     void signInWithGoogleIdToken(response.token, response.nonce).then((error) => {
       setSubmitting(false);
       if (error) { cancelHomeIntro(); setMessageTone('error'); setMessageContext('google'); setMessage(error); }
-      else router.replace(afterSignIn() as Href);
+      else router.replace(response.accountDeletion ? '/account-deletion' : afterSignIn() as Href);
     });
-  }, [cancelHomeIntro, loading, signInWithGoogleIdToken, startHomeIntro, user]);
+  }, [afterSignIn, cancelHomeIntro, loading, signInWithGoogleIdToken, startHomeIntro, user]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   const submit = async () => {
-    if (mode === 'sign-in') startHomeIntro();
+    if (mode === 'sign-in' && !accountDeletion) startHomeIntro();
     setSubmitting(true); setMessage(null);
     const error = mode === 'sign-in' ? await signIn(email, password) : await signUp(email, password, educationRedirect());
     setSubmitting(false);
@@ -84,7 +91,7 @@ export default function SignInScreen() {
 
   const sendMagicLink = async () => {
     setSubmitting(true); setMessage(null);
-    const error = await signInWithMagicLink(email, educationRedirect());
+    const error = await signInWithMagicLink(email, educationRedirect(), accountDeletion ? false : undefined);
     setSubmitting(false);
     setMessageTone(error ? 'error' : 'success'); setMessageContext('magic'); setMessage(error || t('auth.magicSent'));
   };
@@ -99,12 +106,12 @@ export default function SignInScreen() {
 
   const openGoogle = async () => {
     setSubmitting(true); setMessage(null);
-    const error = Platform.OS === 'web' ? await beginDirectGoogleSignIn() : await signInWithGoogle();
+    const error = Platform.OS === 'web' ? await beginDirectGoogleSignIn(accountDeletion) : await signInWithGoogle(t('auth.callbackInvalid'));
     if (error) { cancelHomeIntro(); setMessageTone('error'); setMessageContext('google'); setMessage(error); }
     setSubmitting(false);
   };
 
-  if (!loading && user) return <Redirect href={(requiresRoleSelection(profile) ? '/choose-role' : afterSignIn()) as Href} />;
+  if (!loading && user && !submitting) return <Redirect href={(accountDeletion ? '/account-deletion' : requiresRoleSelection(profile) ? '/choose-role' : afterSignIn()) as Href} />;
 
   return <ScrollView contentContainerStyle={[styles.page, { backgroundColor: 'transparent' }]} keyboardShouldPersistTaps="handled">
     <SafeAreaView style={styles.safe}>
@@ -127,7 +134,7 @@ export default function SignInScreen() {
             {messageContext === 'password' ? <ActionFeedback message={message} onDismiss={(shown) => setMessage((current) => current === shown ? '' : current)} tone={messageTone} /> : null}
             {mode === 'forgot' ? <Button secondary onPress={() => { setMode('sign-in'); setMessage(null); }}>{t('auth.backToSignIn')}</Button> : null}
             {mode === 'sign-in' ? <><Pressable accessibilityRole="button" onPress={() => { setMode('forgot'); setMessage(null); }}><Text style={styles.forgotLink}>{t('auth.forgotPassword')}</Text></Pressable><View style={styles.or}><View style={styles.orLine} /><Text style={styles.orText}>{t('auth.passwordless')}</Text><View style={styles.orLine} /></View><Button disabled={submitting || !email} secondary onPress={() => void sendMagicLink()}>{t('auth.magicLink')}</Button>{messageContext === 'magic' ? <ActionFeedback message={message} onDismiss={(shown) => setMessage((current) => current === shown ? '' : current)} tone={messageTone} /> : null}</> : null}
-            {mode !== 'forgot' ? <><GoogleSignIn disabled={submitting} label={t('auth.googleButton')} onPress={() => void openGoogle()} />{messageContext === 'google' ? <ActionFeedback message={message} onDismiss={(shown) => setMessage((current) => current === shown ? '' : current)} tone={messageTone} /> : null}<Text style={styles.googleBody}>{t('auth.googleHint')}</Text></> : null}
+            {mode !== 'forgot' && Platform.OS !== 'ios' ? <><GoogleSignIn disabled={submitting} label={t('auth.googleButton')} onPress={() => void openGoogle()} />{messageContext === 'google' ? <ActionFeedback message={message} onDismiss={(shown) => setMessage((current) => current === shown ? '' : current)} tone={messageTone} /> : null}<Text style={styles.googleBody}>{t('auth.googleHint')}</Text></> : null}
           </>}
           <Text style={styles.security}>{t('auth.security')}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12 }}><Pressable accessibilityRole="link" onPress={() => void Linking.openURL(legalAgreementUrl(language, 'terms'))}><Text style={styles.privacyLink}>{t('legal.terms')}</Text></Pressable><Pressable accessibilityRole="link" onPress={() => void Linking.openURL(privacyNoticeUrl(language, 'app'))}><Text style={styles.privacyLink}>{t('legal.privacyNotice')}</Text></Pressable><Pressable accessibilityRole="link" onPress={() => void Linking.openURL(storageNoticeUrl(language))}><Text style={styles.privacyLink}>{t('legal.storageDetails')}</Text></Pressable></View>

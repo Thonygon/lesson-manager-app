@@ -1,3 +1,4 @@
+import { hostingApiUrl } from '@/lib/hosting-api-url';
 import { requireSupabase } from '@/lib/supabase';
 import type { PublicResource } from '@/services/public-data';
 import { getResourceLibrary } from '@/services/resource-library';
@@ -174,7 +175,7 @@ export function teacherFeedbackKey(studentId: string, need: RecommendationNeed, 
 
 export async function loadTeacherRelevanceFeedback(studentId: string): Promise<Set<string>> {
   const client = requireSupabase(); const { data, error } = await client.auth.getSession(); if (error || !data.session) throw error ?? new Error('Your session has expired.');
-  const response = await fetch(`/api/teacher-relevance-feedback?studentId=${encodeURIComponent(studentId)}`, { headers: { Authorization: `Bearer ${data.session.access_token}` }, cache: 'no-store' });
+  const response = await fetch(hostingApiUrl(`/api/teacher-relevance-feedback?studentId=${encodeURIComponent(studentId)}`), { headers: { Authorization: `Bearer ${data.session.access_token}` }, cache: 'no-store' });
   if (!response.ok) throw new Error('Teacher feedback could not be loaded.');
   const payload = await response.json() as { rows?: { context_key?: string }[] };
   return new Set((payload.rows || []).map((row) => String(row.context_key || '')).filter(Boolean));
@@ -182,7 +183,7 @@ export async function loadTeacherRelevanceFeedback(studentId: string): Promise<S
 
 export async function saveTeacherRelevanceFeedback(exposureId: string, action: 'reject' | 'undo', reason?: 'wrong_topic' | 'student_unfit') {
   const client = requireSupabase(); const { data, error } = await client.auth.getSession(); if (error || !data.session) throw error ?? new Error('Your session has expired.');
-  const response = await fetch('/api/teacher-relevance-feedback', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}` }, body: JSON.stringify({ exposureId, action, reason }), cache: 'no-store' });
+  const response = await fetch(hostingApiUrl('/api/teacher-relevance-feedback'), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}` }, body: JSON.stringify({ exposureId, action, reason }), cache: 'no-store' });
   const payload = await response.json().catch(() => ({})) as { error?: string; contextKey?: string };
   if (!response.ok) throw new Error(payload.error || 'Teacher feedback could not be saved.');
   return payload;

@@ -1,7 +1,11 @@
 import type { Session } from '@supabase/supabase-js';
 import * as Linking from 'expo-linking';
+import * as WebBrowser from 'expo-web-browser';
 import { createContext, type PropsWithChildren, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
+import { Platform } from 'react-native';
+
+import { readNativeAuthCallback, exchangeNativeAuthCode } from '@/lib/native-auth-callback';
 import { authSessionTransition } from '@/lib/auth-session-transition';
 import { supabase } from '@/lib/supabase';
 import type { AuthState, ClassioProfile } from '@/types/auth';
@@ -11,8 +15,8 @@ type AuthContextValue = AuthState & {
   recoverySession: boolean;
   refreshProfile: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<string | null>;
-  signInWithMagicLink: (email: string, redirectTo?: string) => Promise<string | null>;
-  signInWithGoogle: () => Promise<string | null>;
+  signInWithMagicLink: (email: string, redirectTo?: string, allowAccountCreation?: boolean) => Promise<string | null>;
+  signInWithGoogle: (invalidCallbackMessage: string) => Promise<string | null>;
   signInWithGoogleIdToken: (token: string, nonce: string) => Promise<string | null>;
   signUp: (email: string, password: string, redirectTo?: string) => Promise<string | null>;
   sendPasswordReset: (email: string) => Promise<string | null>;
@@ -129,19 +133,23 @@ export function AuthProvider({ children }: PropsWithChildren) {
     return error?.message ?? null;
   }, []);
 
-  const signInWithMagicLink = useCallback(async (email: string, redirectTo?: string) => {
+  const signInWithMagicLink = useCallback(async (email: string, redirectTo?: string, allowAccountCreation = Boolean(redirectTo)) => {
     if (!supabase) return 'Supabase is not configured.';
-    const emailRedirectTo = redirectTo || (typeof window === 'undefined' ? undefined : `${window.location.origin}/home`);
+    const emailRedirectTo = Platform.OS === 'web'
+      ? redirectTo || (typeof window === 'undefined' ? undefined : `${window.location.origin}/home`)
+      : Linking.createURL('auth-callback');
     const { error } = await supabase.auth.signInWithOtp({
       email: email.trim().toLowerCase(),
-      options: { emailRedirectTo, shouldCreateUser: Boolean(redirectTo) },
+      options: { emailRedirectTo, shouldCreateUser: allowAccountCreation },
     });
     return error?.message ?? null;
   }, []);
 
   const signUp = useCallback(async (email: string, password: string, redirectTo?: string) => {
     if (!supabase) return 'Supabase is not configured.';
-    const emailRedirectTo = redirectTo || (typeof window === 'undefined' ? undefined : `${window.location.origin}/home`);
+    const emailRedirectTo = Platform.OS === 'web'
+      ? redirectTo || (typeof window === 'undefined' ? undefined : `${window.location.origin}/home`)
+      : Linking.createURL('auth-callback');
     const { error } = await supabase.auth.signUp({
       email: email.trim().toLowerCase(),
       password,
@@ -152,9 +160,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   const sendPasswordReset = useCallback(async (email: string) => {
     if (!supabase) return 'Supabase is not configured.';
-    const redirectTo = typeof window !== 'undefined'
+    const redirectTo = Platform.OS === 'web'
       ? `${window.location.origin}/reset-password`
-      : Linking.createURL('/reset-password');
+      : Linking.createURL('reset-password');
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), { redirectTo });
     return error?.message ?? null;
   }, []);
@@ -173,11 +181,24 @@ export function AuthProvider({ children }: PropsWithChildren) {
     return signOutError?.message ?? null;
   }, []);
 
-  const signInWithGoogle = useCallback(async () => {
-    if (!supabase) return 'Supabase is not configured.';
-    const redirectTo = typeof window === 'undefined' ? undefined : `${window.location.origin}/home`;
-    const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo } });
-    return error?.message ?? null;
+  const signInWithGoogle = useCallback(async (invalidCallbackMessage: string) => {
+    if (!supabase || Platform.OS !== 'android') return invalidCallbackMessage;
+    const auth = supabase.auth;
+    try {
+      const redirectTo = Linking.createURL('auth-callback');
+      const { data, error } = await auth.signInWithOAuth({ provider: 'google', options: { redirectTo, skipBrowserRedirect: true } });
+      if (error || !data.url) return error?.message || invalidCallbackMessage;
+      const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+      if (result.type !== 'success') return null;
+      const callback = readNativeAuthCallback(result.url, redirectTo);
+      if (callback.kind !== 'code') return invalidCallbackMessage;
+      return exchangeNativeAuthCode(callback.code, async (code) => {
+        const { error: exchangeError } = await auth.exchangeCodeForSession(code);
+        return exchangeError?.message || null;
+      });
+    } catch {
+      return invalidCallbackMessage;
+    }
   }, []);
 
   const signInWithGoogleIdToken = useCallback(async (token: string, nonce: string) => {

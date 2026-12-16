@@ -1,3 +1,4 @@
+import { hostingApiUrl } from '@/lib/hosting-api-url';
 import { requireSupabase } from '@/lib/supabase';
 import { isValidRecordDate, isValidUnitAdjustment, isValidUnitCount } from '@/lib/record-input-validation';
 import { readTeacherHistory } from '@/services/teacher-history-pagination';
@@ -157,7 +158,7 @@ export type TeacherReviewDetail = {
 export async function getTeacherReviewDetail(reviewId: string | number): Promise<TeacherReviewDetail> {
   const { data: session } = await requireSupabase().auth.getSession();
   if (session.session?.access_token) {
-    const repair = await fetch('/api/practice-regrade', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.session.access_token}` }, body: JSON.stringify({ kind: 'review', reviewId }) });
+    const repair = await fetch(hostingApiUrl('/api/practice-regrade'), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.session.access_token}` }, body: JSON.stringify({ kind: 'review', reviewId }) });
     if (!repair.ok) console.warn('Review score refresh unavailable; showing saved responses.');
   }
   const { data, error } = await requireSupabase().rpc('classio_teacher_review_detail', { p_review_id: reviewId });

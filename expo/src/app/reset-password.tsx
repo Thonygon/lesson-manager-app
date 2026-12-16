@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ActionFeedback, Button, Field, LoadingState, Panel } from '@/components/ui';
 import { PreferenceSwitcher } from '@/components/preference-switcher';
+import { exchangeNativeAuthCode, matchesNativeAuthRedirect, readNativeAuthCallback } from '@/lib/native-auth-callback';
 import { parsePasswordRecoveryLink } from '@/lib/password-recovery-link';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
@@ -19,33 +20,41 @@ export default function ResetPasswordScreen() {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
-  const [linkPending, setLinkPending] = useState(Platform.OS !== 'web');
-  const [linkError, setLinkError] = useState('');
-  const [nativeRecoverySession, setNativeRecoverySession] = useState(false);
+  const url = Linking.useLinkingURL();
+  const [handledLink, setHandledLink] = useState<{ url: string; valid: boolean; legacy: boolean } | null>(null);
+  const native = Platform.OS !== 'web';
+  const linkPending = native && Boolean(url) && handledLink?.url !== url;
+  const nativeRecoverySession = Boolean(native && handledLink?.url === url && handledLink?.valid && handledLink.legacy);
   const [message, setMessage] = useState('');
   const [completed, setCompleted] = useState(false);
 
   useEffect(() => {
-    if (Platform.OS === 'web') return;
+    if (!native || !url) return;
     let active = true;
-    const handle = async (url: string | null) => {
-      if (!active) return;
-      const result = parsePasswordRecoveryLink(url || '');
-      if (result.kind === 'error') setLinkError(t('auth.resetInvalid'));
-      else if (result.kind === 'session') {
-        if (!supabase) setLinkError(t('auth.resetInvalid'));
-        else {
-          const { error } = await supabase.auth.setSession({ access_token: result.accessToken, refresh_token: result.refreshToken });
-          if (active && error) setLinkError(t('auth.resetInvalid'));
-          else if (active) setNativeRecoverySession(true);
-        }
+    const check = async () => {
+      const redirectTo = Linking.createURL('reset-password');
+      if (!matchesNativeAuthRedirect(new URL(url), new URL(redirectTo))) return { url, valid: false, legacy: false };
+      const callback = readNativeAuthCallback(url, redirectTo);
+      if (callback.kind === 'code' && supabase) {
+        const auth = supabase.auth;
+        const error = await exchangeNativeAuthCode(callback.code, async (code) => {
+          const { error: exchangeError } = await auth.exchangeCodeForSession(code);
+          return exchangeError?.message || null;
+        });
+        return { url, valid: !error, legacy: false };
       }
-      if (active) setLinkPending(false);
+      const legacy = parsePasswordRecoveryLink(url);
+      if (!supabase || legacy.kind !== 'session') return { url, valid: false, legacy: false };
+      const { error } = await supabase.auth.setSession({ access_token: legacy.accessToken, refresh_token: legacy.refreshToken });
+      return { url, valid: !error, legacy: true };
     };
-    void Linking.getInitialURL().then(handle).catch(() => { if (active) { setLinkError(t('auth.resetInvalid')); setLinkPending(false); } });
-    const subscription = Linking.addEventListener('url', ({ url }) => { void handle(url); });
-    return () => { active = false; subscription.remove(); };
-  }, [t]);
+    void check().then((result) => {
+      if (active) setHandledLink(result);
+    }).catch(() => {
+      if (active) setHandledLink({ url, valid: false, legacy: false });
+    });
+    return () => { active = false; };
+  }, [native, url]);
 
   const save = async () => {
     if (password.length < 8) return setMessage(t('auth.resetLength'));
@@ -64,7 +73,7 @@ export default function ResetPasswordScreen() {
       <Text style={styles.title}>{t('auth.resetTitle')}</Text>
       {completed ? <><Text style={styles.body}>{t('auth.resetDone')}</Text><Button onPress={() => router.replace('/sign-in')}>{t('auth.backToSignIn')}</Button></>
         : loading || linkPending ? <LoadingState />
-        : !configured || linkError || !user || !(recoverySession || nativeRecoverySession) ? <><Text style={styles.body}>{linkError || t('auth.resetInvalid')}</Text><Button onPress={() => router.replace('/sign-in')}>{t('auth.backToSignIn')}</Button></>
+        : !configured || (native && handledLink?.url === url && !handledLink?.valid) || !user || !(recoverySession || nativeRecoverySession) ? <><Text style={styles.body}>{t('auth.resetInvalid')}</Text><Button onPress={() => router.replace('/sign-in')}>{t('auth.backToSignIn')}</Button></>
         : <>
           <Text style={styles.body}>{t('auth.resetNewIntro')}</Text>
           <Text style={styles.label}>{t('auth.newPassword')}</Text>

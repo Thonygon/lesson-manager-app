@@ -23,6 +23,7 @@ const client = {
 };
 const moduleRef = { exports: {} };
 new Function('module', 'exports', 'require', compiled)(moduleRef, moduleRef.exports, (name) => {
+  if (name === '@/lib/hosting-api-url') return { hostingApiUrl: (path) => path };
   if (name === '@/lib/supabase') return { requireSupabase: () => client };
   return require(name);
 });

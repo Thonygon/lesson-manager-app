@@ -1,3 +1,4 @@
+import { hostingApiUrl } from '@/lib/hosting-api-url';
 import { requireSupabase } from '@/lib/supabase';
 
 export type DataRow = Record<string, unknown>;
@@ -110,7 +111,7 @@ export async function loadAdminWorkspace(tab: string, force = false): Promise<Ad
     let pending = adminSectionPending.get(key);
     if (!pending) {
       pending = (async () => {
-        const response = await fetch(`/api/admin-workspace?section=${section}`, { headers: { Authorization: `Bearer ${session.session!.access_token}` }, cache: 'no-store' });
+        const response = await fetch(hostingApiUrl(`/api/admin-workspace?section=${section}`), { headers: { Authorization: `Bearer ${session.session!.access_token}` }, cache: 'no-store' });
         const result = await response.json().catch(() => ({})) as AdminSectionResult & { error?: string };
         if (response.status === 429) throw new Error('admin.rateLimited');
         if (!response.ok) throw new Error(`${section}: ${result.error || 'Admin data could not be loaded.'}`);

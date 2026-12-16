@@ -1,3 +1,4 @@
+import { hostingApiUrl } from '@/lib/hosting-api-url';
 import { requireSupabase } from '@/lib/supabase';
 import type { ClassioRecord } from '@/services/classio-data';
 import { extractResourceImageUrl, type PublicResource } from '@/services/public-data';
@@ -194,7 +195,7 @@ export async function repairVisiblePracticeHistory(sessionIds: string[]): Promis
   // Each session reads its saved answers and current key. Keep one Worker
   // request bounded even when a history page contains many attempts.
   for (let start = 0; start < ids.length; start += 3) {
-    const response = await fetch('/api/practice-regrade', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}` }, body: JSON.stringify({ kind: 'history', sessionIds: ids.slice(start, start + 3) }) });
+    const response = await fetch(hostingApiUrl('/api/practice-regrade'), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}` }, body: JSON.stringify({ kind: 'history', sessionIds: ids.slice(start, start + 3) }) });
     const result = await response.json().catch(() => null) as { repaired?: number; error?: string } | null;
     if (!response.ok) throw new Error(result?.error || 'Practice scores could not be refreshed.');
     repaired += Number(result?.repaired || 0);
@@ -401,7 +402,7 @@ async function logRecommendationActivity(resources: ScopedRecommendation[], surf
   const { data } = await requireSupabase().auth.getSession();
   const token = data.session?.access_token;
   if (!token) return;
-  const response = await fetch('/api/student-recommendation-feedback', {
+  const response = await fetch(hostingApiUrl('/api/student-recommendation-feedback'), {
     method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ events: validResources.map((resource) => ({ activityType, surface, resourceKind: resource.kind, resourceId: Number(resource.id), title: resource.title, subject: resource.subject, topic: resource.topic, level: resource.level, assignedResource: false, programId: resource.programId, learningProgramAssignmentId: resource.learningProgramAssignmentId, learningProgramTopicId: resource.learningProgramTopicId, score: resource.recommendationScore, mlScore: resource.mlScore, mlBlendWeight: resource.mlBlendWeight })) }),
   });

@@ -8,6 +8,7 @@ const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.Modu
 const loaded = { exports: {} };
 let session = { access_token: 'user-token' };
 new Function('module', 'exports', 'require', compiled)(loaded, loaded.exports, (name) => {
+  if (name === '@/lib/hosting-api-url') return { hostingApiUrl: (path) => `https://app.masterclassio.com${path}` };
   if (name === '@/lib/supabase') return { requireSupabase: () => ({ auth: { getSession: async () => ({ data: { session }, error: null }) } }) };
   throw new Error(`Unexpected import: ${name}`);
 });
@@ -18,7 +19,8 @@ async function main() {
   const events = [];
   let prepared = 0;
   try {
-    global.fetch = async (_url, options) => {
+    global.fetch = async (url, options) => {
+      assert.equal(url, 'https://app.masterclassio.com/api/document-export-event');
       assert.equal(options.headers.Authorization, 'Bearer user-token');
       events.push(JSON.parse(options.body));
       return Response.json({ eventId: events.at(-1).eventId });

@@ -1,3 +1,4 @@
+import { hostingApiUrl } from '@/lib/hosting-api-url';
 import { requireSupabase } from '@/lib/supabase';
 import type { ClassioRecord } from '@/services/classio-data';
 import { canonicalSubjectKey, canonicalSubjectLabel, type TranslationLookup } from '@/lib/subjects';
@@ -87,7 +88,7 @@ async function loadStudentRecommendationFeedback(uid: string): Promise<ClassioRe
     const { data } = await client.auth.getSession();
     const token = data.session?.access_token;
     if (!token) return [] as ClassioRecord[];
-    const response = await fetch('/api/student-recommendation-feedback', { headers: { Authorization: `Bearer ${token}` }, signal: controller.signal });
+    const response = await fetch(hostingApiUrl('/api/student-recommendation-feedback'), { headers: { Authorization: `Bearer ${token}` }, signal: controller.signal });
     if (!response.ok) return [] as ClassioRecord[];
     const payload = await response.json() as { rows?: ClassioRecord[] };
     return Array.isArray(payload.rows) ? payload.rows : [];
@@ -402,7 +403,7 @@ export async function updateStudentConnection(linkId: string | number, status: '
   if (status !== 'withdrawn' && status !== 'archived') throw new Error('Unsupported connection action.');
   const client = requireSupabase(); const { data: session, error: sessionError } = await client.auth.getSession();
   if (sessionError || !session.session?.access_token) throw sessionError ?? new Error('Your session has expired.');
-  const response = await fetch('/api/student-connection', { method: 'POST', headers: { Authorization: `Bearer ${session.session.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ linkId }) });
+  const response = await fetch(hostingApiUrl('/api/student-connection'), { method: 'POST', headers: { Authorization: `Bearer ${session.session.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ linkId }) });
   if (!response.ok) { const result = await response.json().catch(() => ({})) as { error?: string }; throw new Error(result.error || 'The teacher connection could not be ended.'); }
 }
 
