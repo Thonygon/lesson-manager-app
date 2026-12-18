@@ -1,3 +1,5 @@
+import { randomUUID } from 'expo-crypto';
+
 import { hostingApiUrl } from '@/lib/hosting-api-url';
 import { requireSupabase } from '@/lib/supabase';
 
@@ -12,12 +14,12 @@ async function sendExportEvent(token: string, payload: Record<string, unknown>):
   }
 }
 
-/** Records signed-in file preparation and browser handoff, never a completed download. */
+/** Records signed-in file preparation and handoff requests, never a completed download. */
 export async function recordedDocumentExport(format: 'pdf' | 'docx', documentKind: DocumentKind, variant: ExportVariant, prepareAndHandoff: () => Promise<void>): Promise<void> {
   const { data, error } = await requireSupabase().auth.getSession();
   // Public resource downloads remain available to visitors, with no billable user or event.
   if (error || !data.session) { await prepareAndHandoff(); return; }
-  const eventId = crypto.randomUUID();
+  const eventId = randomUUID();
   const token = data.session.access_token;
   await sendExportEvent(token, { action: 'start', eventId, format, documentKind, variant });
   try {

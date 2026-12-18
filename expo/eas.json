@@ -9,12 +9,23 @@
       "environment": "preview",
       "env": { "EXPO_PUBLIC_HOSTING_URL": "https://app.masterclassio.com" }
     },
+    "ios-simulator": {
+      "distribution": "internal",
+      "environment": "production",
+      "ios": { "simulator": true },
+      "env": { "EXPO_PUBLIC_HOSTING_URL": "https://app.masterclassio.com" }
+    },
     "production": {
       "distribution": "store",
       "environment": "production",
       "autoIncrement": true,
       "android": { "buildType": "app-bundle" },
       "env": { "EXPO_PUBLIC_HOSTING_URL": "https://app.masterclassio.com" }
+    }
+    },
+  "submit": {
+    "play-internal": {
+      "android": { "track": "internal", "releaseStatus": "completed" }
     }
   }
 }

@@ -6,10 +6,38 @@ const ts = require('typescript');
 const source = fs.readFileSync(path.join(__dirname, '../src/services/document-exports.ts'), 'utf8');
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
 const loaded = { exports: {} };
+const platform = { OS: 'web' };
+const files = new Map();
+const shared = [];
+let sharingAvailable = true;
+let sharingError;
+class Directory {
+  constructor(root, name) { this.uri = `${root}/${name}`; }
+  create() {}
+  delete() {
+    for (const uri of files.keys()) {
+      if (uri.startsWith(`${this.uri}/`)) files.delete(uri);
+    }
+  }
+}
+class File {
+  constructor(directory, filename) { this.uri = `${directory.uri}/${filename}`; }
+  write(bytes) { files.set(this.uri, Buffer.from(bytes)); }
+}
 new Function('module', 'exports', 'require', compiled)(loaded, loaded.exports, (name) => {
-  if (name === 'react-native') return { Platform: { OS: 'web' } };
-  if (name === '@/services/branding') return { getBrandingSettings: () => ({}) };
-  if (name === '@/services/document-export-events') return { recordedDocumentExport: async () => {} };
+  if (name === 'react-native') return { Platform: platform };
+  if (name === 'expo-crypto') return { randomUUID: require('node:crypto').randomUUID };
+  if (name === 'expo-file-system') return { Directory, File, Paths: { cache: 'file:///cache' } };
+  if (name === 'expo-sharing') return {
+    isAvailableAsync: async () => sharingAvailable,
+    shareAsync: async (uri, options) => {
+      if (sharingError) throw sharingError;
+      shared.push({ uri, options, bytes: files.get(uri) });
+    },
+  };
+  if (name === '@/lib/hosting-api-url') return { hostingApiUrl: (path) => `https://app.masterclassio.com${path}` };
+  if (name === '@/services/branding') return { getBrandingSettings: async () => { throw new Error('Use default branding'); } };
+  if (name === '@/services/document-export-events') return { recordedDocumentExport: (_format, _kind, _variant, prepare) => prepare() };
   if (name === '@/lib/subjects') return { canonicalSubjectKey: (value) => value };
   if (name === '@/lib/learner-stages') return { canonicalLearnerStageKey: (value) => value };
   if (name === '@/lib/lesson-purpose') return { lessonPurposeKey: (value) => value };
@@ -158,3 +186,40 @@ assert.ok(cvSections.some((section) => section.lines.includes('ada@example.test'
 const letterSections = loaded.exports.resourceSections({ cover_letter: 'Dear school,\n\nI teach Spanish.\n\nSincerely, Ada', target_employer: 'Colegio Norte' }, 'full', 'en');
 assert.deepEqual(letterSections[0].lines, ['Dear school,', 'I teach Spanish.', 'Sincerely, Ada']);
 process.stdout.write('Student document answer-exclusion fixture passed.\n');
+
+async function checkNativeDocuments() {
+  const originalFetch = global.fetch;
+  global.fetch = async (url) => {
+    const parsed = new URL(url);
+    assert.equal(parsed.origin, 'https://app.masterclassio.com');
+    return new Response(fs.readFileSync(path.join(__dirname, '../public', parsed.pathname)));
+  };
+  try {
+    platform.OS = 'android';
+    await loaded.exports.downloadResourcePdf('Science exam', exam, 'es', 'student');
+    assert.match(shared[0].uri, /science-exam-student[.]pdf$/);
+    assert.equal(shared[0].options.mimeType, 'application/pdf');
+    assert.equal(shared[0].bytes.subarray(0, 5).toString(), '%PDF-');
+
+    platform.OS = 'ios';
+    await loaded.exports.downloadResourceDocx('Science exam', exam, 'tr', 'student');
+    assert.match(shared[1].uri, /science-exam-student[.]docx$/);
+    assert.equal(shared[1].options.UTI, 'org.openxmlformats.wordprocessingml.document');
+    assert.equal(shared[1].bytes.readUInt32LE(0), 0x04034b50);
+    assert.equal(files.size, 0, 'Export files should be removed after every share');
+
+    sharingError = new Error('Sharing failed');
+    await assert.rejects(loaded.exports.downloadResourceDocx('Science exam', exam), /Sharing failed/);
+    assert.equal(files.size, 0, 'Failed shares should not leave documents in the cache');
+
+    sharingAvailable = false;
+    await assert.rejects(loaded.exports.downloadResourcePdf('Science exam', exam), /File sharing is unavailable/);
+    assert.equal(files.size, 0);
+  } finally {
+    global.fetch = originalFetch;
+  }
+}
+checkNativeDocuments().then(() => console.log('Native PDF and Word handoff fixtures passed.')).catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

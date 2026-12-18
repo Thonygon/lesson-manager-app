@@ -7,6 +7,8 @@ const source = fs.readFileSync(path.join(__dirname, '../src/services/document-ex
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
 const loaded = { exports: {} };
 new Function('module', 'exports', 'require', compiled)(loaded, loaded.exports, (name) => {
+  if (['expo-crypto', 'expo-file-system', 'expo-sharing', '@/lib/hosting-api-url'].includes(name)) return {};
+  if (name === 'jspdf/dist/jspdf.es.min.js') return require(name);
   if (name === 'react-native') return { Platform: { OS: 'web' } };
   if (name === '@/services/branding') return { getBrandingSettings: () => ({}) };
   if (name === '@/services/document-export-events') return { recordedDocumentExport: async () => {} };

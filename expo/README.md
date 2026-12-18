@@ -29,7 +29,23 @@ Each EAS Build environment needs `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUP
 
 Add `classio://auth-callback` and `classio://reset-password` to the Supabase Auth redirect allowlist alongside the existing web redirects. In a signed or internal build, verify signup confirmation, password recovery and magic links with the email opened on the device that requested it. Android also offers Google through the system browser using PKCE. The first iOS candidate uses email while the equivalent Apple sign-in option is pending. Existing web sign-in continues to offer Google.
 
-Use `eas build --platform android --profile preview` for an installable internal Android build. Once credentials are ready, use the `production` profile for the Google Play and TestFlight candidates. Before requesting review, verify account deletion, store privacy declarations, and the teacher and student flows on devices. [Expo build and submission guide](https://docs.expo.dev/deploy/submit-to-app-stores/)
+Use the following commands from this directory with the EAS CLI version pinned in `eas.json`.
+
+```bash
+pnpm dlx eas-cli@24.3.0 build --platform android --profile production
+pnpm dlx eas-cli@24.3.0 build --platform ios --profile ios-simulator
+pnpm dlx eas-cli@24.3.0 build --platform ios --profile production
+```
+
+The Android production build is the signed App Bundle for Google Play. The iOS simulator uses the production backend configuration without requiring Apple signing and runs in Xcode Simulator. The production iOS build requires an active Apple Developer team and distribution credentials.
+
+Upload the signed Android bundle to **Internal testing** manually, or submit that exact EAS build after configuring the Google Play service account in Expo.
+
+```bash
+pnpm dlx eas-cli@24.3.0 submit --platform android --profile play-internal --id <android-build-id>
+```
+
+Validate the teacher and student journeys in Play internal testing and TestFlight before requesting public review. The [technology audit](../docs/CLASSIO_TECHNOLOGY_AUDIT.md) tracks the device checks, privacy declarations, and account erasure evidence. [Expo build and submission guide](https://docs.expo.dev/deploy/submit-to-app-stores/)
 
 ## EAS Hosting
 
@@ -37,7 +53,7 @@ Use `eas build --platform android --profile preview` for an installable internal
 pnpm deploy:classio
 ```
 
-This deploys to `https://app.masterclassio.com`. The project currently stores its deployment variables in EAS `preview` (EAS `production` has none), so the command pulls `preview` variables before a clean export and publishes that build to the production hostname. Move the variables to EAS `production` before changing the environment flag.
+This deploys to `https://app.masterclassio.com`. The command uses the EAS `preview` environment for Hosting. The EAS `production` environment also has public Supabase client variables for native builds. Confirm all Hosting variables are configured before switching the deploy command to a different environment.
 
 Native `preview` and `production` build profiles in `eas.json` set `EXPO_PUBLIC_HOSTING_URL=https://app.masterclassio.com` for Explorer's public exam endpoint. Changing that origin requires a new native build; Expo Hosting promotion alone does not update an installed app.
 

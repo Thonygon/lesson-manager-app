@@ -9,25 +9,35 @@ export function educationIntentFromParams(publicId: unknown, subject: unknown = 
   return { publicId, subject: typeof subject === 'string' ? subject.slice(0, 80) : '', savedAt: Date.now() };
 }
 
+function educationStorage(): Storage | null {
+  try {
+    return typeof window === 'undefined' ? null : window.sessionStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export function rememberEducationIntent(publicId: unknown, subject: unknown = ''): EducationIntent | null {
-  if (typeof window === 'undefined') return null;
+  const storage = educationStorage();
+  if (!storage) return null;
   const intent = educationIntentFromParams(publicId, subject);
   if (!intent) return null;
-  window.sessionStorage.setItem(KEY, JSON.stringify(intent));
+  storage.setItem(KEY, JSON.stringify(intent));
   return intent;
 }
 
 export function currentEducationIntent(): EducationIntent | null {
-  if (typeof window === 'undefined') return null;
+  const storage = educationStorage();
+  if (!storage) return null;
   try {
-    const raw = window.sessionStorage.getItem(KEY);
+    const raw = storage.getItem(KEY);
     if (!raw) return null;
     const item = JSON.parse(raw) as EducationIntent;
     if (!UUID.test(item.publicId) || !Number.isFinite(item.savedAt) || Date.now() - item.savedAt > MAX_AGE_MS) {
-      window.sessionStorage.removeItem(KEY); return null;
+      storage.removeItem(KEY); return null;
     }
     return item;
-  } catch { window.sessionStorage.removeItem(KEY); return null; }
+  } catch { storage.removeItem(KEY); return null; }
 }
 
 export function educationIntentDestination(): string | null {
@@ -39,5 +49,5 @@ export function educationIntentDestination(): string | null {
 }
 
 export function clearEducationIntent() {
-  if (typeof window !== 'undefined') window.sessionStorage.removeItem(KEY);
+  educationStorage()?.removeItem(KEY);
 }

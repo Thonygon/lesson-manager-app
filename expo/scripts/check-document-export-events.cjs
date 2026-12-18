@@ -8,6 +8,7 @@ const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.Modu
 const loaded = { exports: {} };
 let session = { access_token: 'user-token' };
 new Function('module', 'exports', 'require', compiled)(loaded, loaded.exports, (name) => {
+  if (name === 'expo-crypto') return { randomUUID: require('node:crypto').randomUUID };
   if (name === '@/lib/hosting-api-url') return { hostingApiUrl: (path) => `https://app.masterclassio.com${path}` };
   if (name === '@/lib/supabase') return { requireSupabase: () => ({ auth: { getSession: async () => ({ data: { session }, error: null }) } }) };
   throw new Error(`Unexpected import: ${name}`);

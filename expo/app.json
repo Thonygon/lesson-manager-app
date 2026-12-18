@@ -12,6 +12,10 @@
     },
     "android": {
       "package": "com.masterclassio.app",
+      "blockedPermissions": [
+        "android.permission.CAMERA",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#EFF6FF",
         "foregroundImage": "./assets/images/classio-icon.png"
@@ -46,7 +50,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "Allow Classio to record an oral assignment for your teacher to review."
+          "microphonePermission": "Allow Master Classio to record an oral assignment for your teacher to review."
         }
       ]
     ],

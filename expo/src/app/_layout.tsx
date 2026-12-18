@@ -18,7 +18,7 @@ import { introOverlayCss } from '@/theme';
 // Capture a privileged deep link before Expo Router initializes its web stack.
 // On a cold load the nested stack can briefly select another route while the
 // persisted session is restored. Never use this hint to grant access.
-const initialWebHref = typeof window !== 'undefined' && /^\/(?:admin(?:-[a-z-]+)?|developer-workspace)(?:\/|$)/.test(window.location.pathname)
+const initialWebHref = Platform.OS === 'web' && typeof window !== 'undefined' && /^\/(?:admin(?:-[a-z-]+)?|developer-workspace)(?:\/|$)/.test(window.location.pathname)
   ? `${window.location.pathname}${window.location.search}${window.location.hash}` : '';
 
 function AppFrame() {

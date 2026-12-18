@@ -1,8 +1,12 @@
+import { randomUUID } from 'expo-crypto';
+import { Directory, File, Paths } from 'expo-file-system';
+import { isAvailableAsync, shareAsync } from 'expo-sharing';
 import { Platform } from 'react-native';
 import { jsPDF } from 'jspdf/dist/jspdf.es.min.js';
 
 import { getBrandingSettings } from '@/services/branding';
 import { recordedDocumentExport, type DocumentKind } from '@/services/document-export-events';
+import { hostingApiUrl } from '@/lib/hosting-api-url';
 import { canonicalSubjectKey } from '@/lib/subjects';
 import { canonicalLearnerStageKey } from '@/lib/learner-stages';
 import { lessonPurposeKey } from '@/lib/lesson-purpose';
@@ -85,7 +89,7 @@ const pdfFontData = new Map<string, Promise<[string, string]>>();
 async function loadPdfFontData(font: string): Promise<[string, string]> {
   const names = font === 'Open Sans' ? ['OpenSans-Regular.ttf', 'OpenSans-Bold.ttf'] : font === 'Yavuz Bagis Dik Temel' ? ['YavuzBagis.ttf', 'YavuzBagis.ttf'] : ['DejaVuSans.ttf', 'DejaVuSans-Bold.ttf'];
   if (!pdfFontData.has(font)) pdfFontData.set(font, Promise.all(names.map(async (name) => {
-    const response = await fetch(`/fonts/${name}`);
+    const response = await fetch(hostingApiUrl(`/fonts/${name}`));
     if (!response.ok) throw new Error(`PDF font could not be loaded: ${name}`);
     const bytes = new Uint8Array(await response.arrayBuffer());
     let binary = '';
@@ -96,7 +100,7 @@ async function loadPdfFontData(font: string): Promise<[string, string]> {
 }
 
 async function loadClassioLogo(): Promise<Uint8Array | null> {
-  try { const response = await fetch('/logo_classio_light.png'); return response.ok ? new Uint8Array(await response.arrayBuffer()) : null; } catch { return null; }
+  try { const response = await fetch(hostingApiUrl('/logo_classio_light.png')); return response.ok ? new Uint8Array(await response.arrayBuffer()) : null; } catch { return null; }
 }
 
 async function loadBrandingImage(url: string): Promise<{ bytes: Uint8Array; type: 'PNG' | 'JPEG' } | null> {
@@ -122,6 +126,21 @@ function saveBlob(blob: Blob, filename: string) {
   link.click();
   link.remove();
   window.setTimeout(() => URL.revokeObjectURL(href), 500);
+}
+
+async function shareDocument(bytes: ArrayBuffer, filename: string, format: 'pdf' | 'docx') {
+  if (!await isAvailableAsync()) throw new Error('File sharing is unavailable on this device.');
+  const directory = new Directory(Paths.cache, `document-export-${randomUUID()}`);
+  directory.create();
+  try {
+    const file = new File(directory, filename);
+    file.write(new Uint8Array(bytes));
+    await shareAsync(file.uri, format === 'pdf'
+      ? { mimeType: 'application/pdf', UTI: 'com.adobe.pdf' }
+      : { mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', UTI: 'org.openxmlformats.wordprocessingml.document' });
+  } finally {
+    directory.delete();
+  }
 }
 
 function labelize(value: string) {
@@ -620,7 +639,6 @@ function schoolFields(locale: DocumentLocale): [string, string, string] {
 }
 
 async function savePdf(title: string, subtitle: string, sections: ReportSection[], filename: string, locale: DocumentLocale, worksheet = false, bulletLines = true, resourceKind: 'plan' | 'worksheet' | 'exam' | 'oral_presentation' | null = null, metaLine = '', profileDocument: 'cv' | 'letter' | null = null, profileImageUrl = '') {
-  if (!browserReady()) throw new Error('PDF downloads are available in the web app.');
   // Keep the PDF engine in the page bundle. An open tab must not request a
   // versioned PDF chunk that a later Expo Hosting deployment has removed.
   const pdf = new jsPDF({ unit: 'pt', format: 'a4' });
@@ -838,11 +856,12 @@ async function savePdf(title: string, subtitle: string, sections: ReportSection[
     if (footerImage) { const dimensions = pdf.getImageProperties(footerImage.bytes); const drawWidth = Math.min(80, 24 * dimensions.width / dimensions.height); pdf.addImage(footerImage.bytes, footerImage.type, width - margin - (logo ? 60 : 0) - drawWidth, height - 40, drawWidth, 24); }
     if (logo) pdf.addImage(logo, 'PNG', width - margin - 50, height - 36, 50, 20);
   }
-  pdf.save(`${slug(filename)}.pdf`);
+  const outputName = `${slug(filename)}.pdf`;
+  if (Platform.OS === 'web') pdf.save(outputName);
+  else await shareDocument(pdf.output('arraybuffer'), outputName, 'pdf');
 }
 
 async function saveDocx(title: string, subtitle: string, sections: ReportSection[], filename: string, locale: DocumentLocale, worksheet = false, bulletLines = true, resourceKind: 'plan' | 'worksheet' | 'exam' | 'oral_presentation' | null = null, metaLine = '') {
-  if (!browserReady()) throw new Error('Word downloads are available in the web app.');
   const { AlignmentType, BorderStyle, Document, Footer, Header, HeadingLevel, ImageRun, Packer, PageNumber, Paragraph, ShadingType, Table, TableCell, TableRow, TextRun, WidthType } = await import('docx');
   const branding = await loadBranding();
   const headerImage = branding.headerEnabled ? await loadBrandingImage(branding.headerLogoUrl) : null;
@@ -920,8 +939,10 @@ async function saveDocx(title: string, subtitle: string, sections: ReportSection
   ];
   const header = new Header({ children: [new Paragraph({ border: { top: { color: '1D4ED8', size: 32, style: BorderStyle.SINGLE } }, spacing: { after: 0 }, children: [new TextRun({ text: ' ', size: 2 })] })] });
   const footer = new Footer({ children: [new Paragraph({ alignment: AlignmentType.LEFT, border: { top: { color: '1D4ED8', size: 10, style: BorderStyle.SINGLE } }, children: [new TextRun({ children: [PageNumber.CURRENT], color: '64748B', size: 16, font: branding.font }), new TextRun({ text: `   ·   ${COPY[locale].generated}   `, color: '64748B', size: 16, font: branding.font }), ...(footerImage ? [new ImageRun({ data: footerImage.bytes, transformation: fittedImageSize(footerImage.bytes, 65, 24), type: footerImage.type === 'PNG' ? 'png' : 'jpg' })] : []), ...(logo ? [new ImageRun({ data: logo, transformation: { width: 50, height: 20 }, type: 'png' })] : [])] })] });
-  const blob = await Packer.toBlob(new Document({ styles: { default: { document: { run: { font: branding.font, size: baseSize, color: '0F172A' }, paragraph: { spacing: { line: resourceKind ? 276 : 300 } } }, title: { run: { font: branding.font, size: resourceKind ? (branding.fontSize === 'large' ? 36 : 28) : 42, bold: true, color: resourceKind ? '1D4ED8' : '0F172A' } }, heading1: { run: { font: branding.font, size: resourceKind ? (branding.fontSize === 'large' ? 32 : 28) : 26, bold: true, color: '0F172A' } } } }, sections: [{ headers: { default: header }, footers: { default: footer }, properties: { page: { margin: { top: 850, header: 0, right: resourceKind === 'plan' ? 1134 : 1020, bottom: 850, left: resourceKind === 'plan' ? 1134 : 1020 } } }, children }] }));
-  saveBlob(blob, `${slug(filename)}.docx`);
+  const document = new Document({ styles: { default: { document: { run: { font: branding.font, size: baseSize, color: '0F172A' }, paragraph: { spacing: { line: resourceKind ? 276 : 300 } } }, title: { run: { font: branding.font, size: resourceKind ? (branding.fontSize === 'large' ? 36 : 28) : 42, bold: true, color: resourceKind ? '1D4ED8' : '0F172A' } }, heading1: { run: { font: branding.font, size: resourceKind ? (branding.fontSize === 'large' ? 32 : 28) : 26, bold: true, color: '0F172A' } } } }, sections: [{ headers: { default: header }, footers: { default: footer }, properties: { page: { margin: { top: 850, header: 0, right: resourceKind === 'plan' ? 1134 : 1020, bottom: 850, left: resourceKind === 'plan' ? 1134 : 1020 } } }, children }] });
+  const outputName = `${slug(filename)}.docx`;
+  if (Platform.OS === 'web') saveBlob(await Packer.toBlob(document), outputName);
+  else await shareDocument(await Packer.toArrayBuffer(document), outputName, 'docx');
 }
 
 export function downloadResourcePdf(title: string, detail: Record<string, unknown>, locale: DocumentLocale = 'en', variant: ResourceVariant = 'full') {

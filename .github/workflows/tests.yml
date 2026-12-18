@@ -154,6 +154,7 @@ jobs:
       - name: Verify mobile authentication callbacks
         run: |
           node scripts/check-native-auth-callback.cjs
+          node scripts/check-native-startup.cjs
           node scripts/check-password-recovery.cjs
 
       - name: Verify Google Calendar inbound event handling
