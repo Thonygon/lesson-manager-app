@@ -20,9 +20,11 @@ def count_recent_errors(base: str, key: str, *, now=None, opener=urllib.request.
         raise ValueError("Missing Supabase service key")
     current = now or datetime.now(timezone.utc)
     cutoff = (current - timedelta(minutes=WINDOW_MINUTES)).isoformat().replace("+00:00", "Z")
-    query = urllib.parse.urlencode({"select": "id", "status": "eq.open", "severity": "eq.error", "last_seen_at": f"gte.{cutoff}", "limit": "0"})
+    query = urllib.parse.urlencode({"select": "id", "status": "eq.open", "severity": "eq.error", "last_seen_at": f"gte.{cutoff}", "limit": "1"})
     url = f"{base.rstrip('/')}/rest/v1/application_diagnostic_events?{query}"
-    request = urllib.request.Request(url, headers={"apikey": key, "Authorization": f"Bearer {key}", "Prefer": "count=exact", "Accept": "application/json"})
+    request = urllib.request.Request(url, method="HEAD", headers={"Prefer": "count=exact"})
+    request.add_unredirected_header("apikey", key)
+    request.add_unredirected_header("Authorization", f"Bearer {key}")
     for attempt in range(3):
         try:
             with opener(request, timeout=10) as response:
@@ -32,7 +34,7 @@ def count_recent_errors(base: str, key: str, *, now=None, opener=urllib.request.
                     raise ValueError("Diagnostic count unavailable")
                 return int(total)
         except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError) as error:
-            if isinstance(error, urllib.error.HTTPError) and error.code not in (429, 500, 502, 503, 504):
+            if isinstance(error, urllib.error.HTTPError) and error.code not in (408, 429) and not 500 <= error.code < 600:
                 raise
             if attempt == 2:
                 raise
@@ -46,5 +48,11 @@ if __name__ == "__main__":
         print(f"Open application errors seen in the last {WINDOW_MINUTES} minutes: {count}; threshold: {ERROR_THRESHOLD}.")
         sys.exit(1 if count >= ERROR_THRESHOLD else 0)
     except Exception as error:
-        print(f"Application diagnostics unavailable: {type(error).__name__}.", file=sys.stderr)
+        if isinstance(error, urllib.error.HTTPError):
+            reason = f"HTTP {error.code}"
+        elif isinstance(error, ValueError):
+            reason = str(error)
+        else:
+            reason = type(error).__name__
+        print(f"Application diagnostics unavailable: {reason}.", file=sys.stderr)
         sys.exit(2)
