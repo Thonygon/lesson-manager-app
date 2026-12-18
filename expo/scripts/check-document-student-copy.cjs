@@ -38,6 +38,7 @@ new Function('module', 'exports', 'require', compiled)(loaded, loaded.exports, (
   if (name === '@/lib/hosting-api-url') return { hostingApiUrl: (path) => `https://app.masterclassio.com${path}` };
   if (name === '@/services/branding') return { getBrandingSettings: async () => { throw new Error('Use default branding'); } };
   if (name === '@/services/document-export-events') return { recordedDocumentExport: (_format, _kind, _variant, prepare) => prepare() };
+  if (name === '@/lib/exam-generation-rules') return require('../src/lib/exam-generation-rules.ts');
   if (name === '@/lib/subjects') return { canonicalSubjectKey: (value) => value };
   if (name === '@/lib/learner-stages') return { canonicalLearnerStageKey: (value) => value };
   if (name === '@/lib/lesson-purpose') return { lessonPurposeKey: (value) => value };
@@ -89,6 +90,22 @@ assert.ok(!legacyStudent.includes('Answer key'));
 assert.ok(legacyTeacher.includes('Answer key'));
 assert.ok(legacyAnswers.includes('1. B'));
 assert.ok(!legacyAnswers.includes('Choose the word.'));
+const vocabularyExam = { exam_data: { sections: [{
+  type: 'vocabulary',
+  title: 'Vocabulary',
+  instructions: 'Complete each item.',
+  questions: [{ word: 'communal', task: 'Give a synonym.' }, 'Define perspective.', { stem: 'Use remote in a sentence.' }],
+  answers: ['shared', 'a point of view', 'We visited a remote village.'],
+}] } };
+const vocabularyStudent = loaded.exports.resourceSections(vocabularyExam, 'student')[0];
+assert.ok(vocabularyStudent.lines.includes('1. communal: Give a synonym.'));
+assert.ok(vocabularyStudent.lines.includes('2. Define perspective.'));
+assert.ok(vocabularyStudent.lines.includes('3. Use remote in a sentence.'));
+assert.ok(!vocabularyStudent.lines.some((line) => line.includes('shared')));
+assert.deepEqual(loaded.exports.resourceSections(vocabularyExam, 'answers')[0].lines, [
+  '1. shared', '2. a point of view', '3. We visited a remote village.',
+]);
+
 const responseSpace = loaded.exports.resourceSections({ exam_data: { duration_minutes: 45, sections: [{ type: 'short_answer', title: 'Short response', questions: ['Explain the result.'] }, { type: 'writing_prompt', title: 'Writing', questions: ['Write a paragraph.'] }, { type: 'fill_in_blank', title: 'Complete', questions: ['The result is ___.'] }] } }, 'student');
 assert.equal(responseSpace[0].lines.filter((line) => line === '_'.repeat(50)).length, 2);
 assert.equal(responseSpace[1].lines.filter((line) => line === '_'.repeat(50)).length, 5);

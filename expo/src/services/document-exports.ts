@@ -7,6 +7,7 @@ import { jsPDF } from 'jspdf/dist/jspdf.es.min.js';
 import { getBrandingSettings } from '@/services/branding';
 import { recordedDocumentExport, type DocumentKind } from '@/services/document-export-events';
 import { hostingApiUrl } from '@/lib/hosting-api-url';
+import { vocabularyQuestionPrompt } from '@/lib/exam-generation-rules';
 import { canonicalSubjectKey } from '@/lib/subjects';
 import { canonicalLearnerStageKey } from '@/lib/learner-stages';
 import { lessonPurposeKey } from '@/lib/lesson-purpose';
@@ -389,7 +390,8 @@ function examSections(detail: Record<string, unknown>, variant: ResourceVariant,
         const row = record(question);
         const original = String(row.original || '').trim();
         const task = String(row.stem || row.text || row.question || row.sentence || row.prompt || '').trim();
-        const prompt = typeof question === 'string' ? question : sectionType === 'sentence_transformation'
+        const prompt = sectionType === 'vocabulary' ? vocabularyQuestionPrompt(question)
+          : typeof question === 'string' ? question : sectionType === 'sentence_transformation'
           ? [original, task !== original ? task : ''].filter(Boolean).join(' — ')
           : String(row.stem || row.text || row.question || row.sentence || row.prompt || row.original || '');
         if (prompt.trim()) lines.push(`${questionIndex + 1}. ${sectionType === 'fill_in_blank' ? withoutQuestionNumber(prompt).replaceAll('___', '______________') : withoutQuestionNumber(prompt)}`);

@@ -40,6 +40,16 @@ assert.match(examQualityIssues(exam, 'medium', ['table_interpretation']).join(' 
 exam.sections[0].answers = ['A', 'B', 'C', 'D', 'E'];
 assert.deepEqual(examQualityIssues(exam, 'medium', ['table_interpretation']), []);
 
+const vocabularySection = {
+  type: 'vocabulary',
+  questions: [{ word: 'communal', task: 'Give a synonym.' }, 'Define perspective.', { stem: 'Use remote in a sentence.' }, { word: 'volunteer', task: 'Define the verb.' }],
+  answers: ['shared', 'a point of view', 'We visited a remote village.', 'Offer to help.'],
+};
+const vocabularyExam = { sections: [vocabularySection] };
+assert.deepEqual(examQualityIssues(vocabularyExam, 'short', ['vocabulary']), []);
+vocabularySection.questions[0] = { word: ' ', task: '', answer: 'shared' };
+assert.match(examQualityIssues(vocabularyExam, 'short', ['vocabulary']).join(' '), /visible prompt for every question/);
+
 const program = { units: [{ title: 'Unit 1', topics: [{ title: 'Topic 1', student_summary: 'We will practice.' }] }] };
 assert.match(programQualityIssues(program, 2, 2).join(' '), /2 units/);
 assert.deepEqual(programQualityIssues(program, 1, 1), []);

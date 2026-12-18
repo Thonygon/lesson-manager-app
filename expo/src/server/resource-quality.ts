@@ -1,6 +1,6 @@
 // Checks the source builders' minimum usable content before a generated resource can be saved.
 import { splitAnswerKeyItems, worksheetAnswerCount } from './answer-key';
-import { examLengthRule } from '../lib/exam-generation-rules';
+import { examLengthRule, vocabularyQuestionPrompt } from '../lib/exam-generation-rules';
 type Document = Record<string, unknown>;
 const entries = (value: unknown): Document[] => Array.isArray(value) ? value.filter((item): item is Document => Boolean(item) && typeof item === 'object' && !Array.isArray(item)) : [];
 const list = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
@@ -71,6 +71,7 @@ export function examQualityIssues(document: Document, length: string, selectedTy
       const answers = list(section.answers);
       if (answers.length < questions.length || answers.slice(0, questions.length).some((answer) => !usable(typeof answer === 'object' && answer !== null ? (answer as Document).answer : answer))) issues.push(`${label} needs one nonempty answer per question`);
     }
+    if (kind === 'vocabulary' && questions.some((question) => !vocabularyQuestionPrompt(question))) issues.push(`${label} vocabulary needs a visible prompt for every question. Use question strings or objects with a word and task.`);
     if (kind === 'reading_comprehension' && !usable(section.source_text)) issues.push(`${label} reading_comprehension needs source_text`);
     if (kind === 'table_interpretation') {
       const table = section.table_data && typeof section.table_data === 'object' ? section.table_data as Document : {};

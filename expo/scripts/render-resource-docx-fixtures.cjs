@@ -11,6 +11,7 @@ const moduleRequire = (name) => {
   if (name === '@/lib/supabase') return { requireSupabase() { throw new Error('Use default branding'); } };
   if (name === '@/services/branding') return { getBrandingSettings() { throw new Error('Use default branding'); } };
   if (name === '@/services/document-export-events') return { recordedDocumentExport: async (_format, _kind, _variant, prepare) => prepare() };
+  if (name === '@/lib/exam-generation-rules') return require('../src/lib/exam-generation-rules.ts');
   if (name === '@/lib/subjects') return { canonicalSubjectKey: (value) => String(value || '').toLowerCase() };
   if (name === '@/lib/learner-stages') return { canonicalLearnerStageKey: (value) => String(value || '').toLowerCase() };
   if (name === '@/lib/lesson-purpose') return { lessonPurposeKey: (value) => String(value || '').toLowerCase() };
