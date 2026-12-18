@@ -14,13 +14,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 INVENTORY = ROOT / "docs/ADDITIONAL_DATA_BOUNDARIES.json"
+TABLE_INVENTORY = ROOT / "docs/EXPO_SERVER_TABLE_INVENTORY.json"
+EXPO_SERVER = ("expo/src/server", "expo/src/app/api")
 
 SCOPES = {
     "streamlit_storage": (("streamlit",), ("*.py",), re.compile(r"\.storage\.(?:from_|get_bucket|create_bucket)\s*\(")),
-    "expo_server_http": (("expo/src/server", "expo/src/app/api"), ("*.ts",), re.compile(r"\bfetch\s*\(")),
+    "expo_server_http": (EXPO_SERVER, ("*.ts",), re.compile(r"\bfetch\s*\(")),
     "streamlit_http": (("streamlit",), ("*.py",), re.compile(r"\b(?:urlopen|urllib\.request\.urlopen|_requests\.(?:get|post|put|delete|request)|requests\.(?:get|post|put|delete|request))\s*\(")),
     "cross_surface_rpc": (("expo/src", "streamlit"), ("*.ts", "*.tsx", "*.py"), re.compile(r"\.rpc\s*\(")),
 }
+TABLE_SCOPE = (EXPO_SERVER, ("*.ts",), re.compile(
+    r"\b(?!(?:Array|Buffer|storage)\s*\.)[\w$]+\s*\.from\s*\("))
 
 
 def first_argument(source: str, start: int) -> str:
@@ -55,7 +59,11 @@ def first_argument(source: str, start: int) -> str:
 
 
 def observed(scope: str, root: Path = ROOT) -> Counter[str]:
-    directories, globs, pattern = SCOPES[scope]
+    return observe_calls(SCOPES[scope], root)
+
+
+def observe_calls(scope, root: Path) -> Counter[str]:
+    directories, globs, pattern = scope
     files = (p for directory in directories for glob in globs for p in (root / directory).rglob(glob))
     found: Counter[str] = Counter()
     for path in files:
@@ -91,8 +99,17 @@ def check(root: Path = ROOT, inventory: Path = INVENTORY) -> list[str]:
     return errors
 
 
+def check_tables(root: Path = ROOT, inventory: Path = TABLE_INVENTORY) -> list[str]:
+    manifest = json.loads(inventory.read_text(encoding="utf-8"))["modules"]
+    expected = {f"{path}|{argument}" for path, arguments in manifest.items() for argument in arguments}
+    actual = set(observe_calls(TABLE_SCOPE, root))
+    errors = [f"Uninventoried Expo server table: {entry}" for entry in sorted(actual - expected)]
+    errors.extend(f"Stale Expo server table: {entry}" for entry in sorted(expected - actual))
+    return errors
+
+
 if __name__ == "__main__":
-    findings = check()
+    findings = check() + check_tables()
     if findings:
         raise SystemExit("\n".join(findings))
     print("Additional data-boundary inventory check passed.")

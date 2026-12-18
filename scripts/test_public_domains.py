@@ -2,6 +2,7 @@ import unittest
 from datetime import datetime, timezone
 from io import BytesIO
 from unittest.mock import patch
+from urllib.parse import parse_qs, urlparse
 from urllib.request import Request
 
 import check_public_domains as health
@@ -53,6 +54,37 @@ class PublicDomainHealthTest(unittest.TestCase):
             assert request.get_header("Authorization") is None
             return FakeResponse(401, request.full_url)
         health.check_url(health.CHECKS[-1][0], 401, resolve=lambda *args, **kwargs: [(1,)], open_url=denied)
+
+    def test_exam_probe_with_empty_catalogue_still_confirms_database_access(self):
+        self.assertIn((health.PUBLIC_EXAM_PROBE, 200), health.CHECKS)
+        nonces = set()
+
+        def fetch(request, timeout):
+            query = parse_qs(urlparse(request.full_url).query)
+            self.assertEqual(query["page"], ["1"])
+            self.assertEqual(query["limit"], ["1"])
+            self.assertEqual(request.get_header("Cache-control"), "no-cache")
+            self.assertIsNone(request.get_header("Authorization"))
+            self.assertEqual(timeout, 8)
+            nonces.add(query["health"][0])
+            return FakeSecurityResponse('{"page":1,"hasMore":false,"exams":[]}', request.full_url, "application/json")
+
+        for _ in range(2):
+            health.check_url(health.PUBLIC_EXAM_PROBE, 200, resolve=lambda *_args, **_kwargs: [(1,)], open_url=fetch)
+        self.assertEqual(len(nonces), 2)
+
+    def test_exam_probe_rejects_bad_payload_or_unavailable_database(self):
+        def verify(fetch):
+            health.check_url(health.PUBLIC_EXAM_PROBE, 200, resolve=lambda *_args, **_kwargs: [(1,)], open_url=fetch)
+
+        with self.assertRaisesRegex(RuntimeError, "must return JSON"):
+            verify(lambda request, timeout: FakeSecurityResponse("<html>Sign in</html>", request.full_url, "text/html"))
+        with self.assertRaisesRegex(RuntimeError, "unexpected preview"):
+            verify(lambda request, timeout: FakeSecurityResponse('{"error":"database unavailable"}', request.full_url, "application/json"))
+        with self.assertRaisesRegex(RuntimeError, "HTTP 200, got 502"):
+            verify(lambda request, timeout: FakeResponse(502, request.full_url))
+        with self.assertRaisesRegex(RuntimeError, "exceeds 64 KiB"):
+            verify(lambda request, timeout: FakeSecurityResponse(" " * 65537, request.full_url, "application/json"))
 
     def test_wrong_status_fails(self):
         with self.assertRaisesRegex(RuntimeError, "expected HTTP 404"):

@@ -1,7 +1,10 @@
 import { createClient } from '@supabase/supabase-js';
 
 const columns = 'id,title,subject,topic,learner_stage,level,exam_length,exercise_types,plan_language,student_material_language,is_public,status,created_at,updated_at';
-const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'public, max-age=60' } });
+const json = (body: unknown, status = 200) => Response.json(body, {
+  status,
+  headers: { 'Cache-Control': status === 200 ? 'public, max-age=60' : 'no-store' },
+});
 
 export async function GET(request: Request) {
   const url = process.env.SUPABASE_URL || process.env.EXPO_PUBLIC_SUPABASE_URL || '';

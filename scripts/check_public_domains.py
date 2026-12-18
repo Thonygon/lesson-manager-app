@@ -10,12 +10,17 @@ from datetime import datetime, timedelta, timezone
 from urllib.error import HTTPError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
+from uuid import uuid4
 
+
+PUBLIC_EXAM_PROBE = "https://app.masterclassio.com/api/public-exams?page=1&limit=1"
+MAX_PREVIEW_BYTES = 65536
 
 CHECKS = (
     ("https://masterclassio.com/", 200),
     ("https://masterclassio.com/classio-health-missing-page", 404),
     ("https://app.masterclassio.com/sign-in", 200),
+    (PUBLIC_EXAM_PROBE, 200),
     # An anonymous request must never expose the privileged account workspace.
     ("https://app.masterclassio.com/api/admin-workspace?section=accounts", 401),
 )
@@ -56,8 +61,14 @@ def check_url(url: str, expected_status: int, *, resolve=socket.getaddrinfo, ope
         raise ValueError("Health URL has no hostname")
     if not resolve(host, 443, type=socket.SOCK_STREAM):
         raise RuntimeError(f"DNS returned no address for {host}")
+    exam_probe = url == PUBLIC_EXAM_PROBE
+    headers = {"User-Agent": USER_AGENT}
+    if exam_probe:
+        url = f"{url}&health={uuid4().hex}"
+        headers.update({"Accept": "application/json", "Cache-Control": "no-cache"})
+
     try:
-        response = open_url(Request(url, headers={"User-Agent": USER_AGENT}), timeout=15)
+        response = open_url(Request(url, headers=headers), timeout=8 if exam_probe else 15)
     except HTTPError as error:
         response = error
     with response:
@@ -67,6 +78,28 @@ def check_url(url: str, expected_status: int, *, resolve=socket.getaddrinfo, ope
             raise RuntimeError(f"{host}: expected HTTP {expected_status}, got {actual_status}")
         if final_host != host:
             raise RuntimeError(f"{host}: unexpected redirect to {final_host}")
+        if exam_probe:
+            check_exam_preview(response)
+
+
+def check_exam_preview(response) -> None:
+    if response.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
+        raise RuntimeError("Public exam library must return JSON")
+    raw = response.read(MAX_PREVIEW_BYTES + 1)
+    if len(raw) > MAX_PREVIEW_BYTES:
+        raise RuntimeError("Public exam library preview exceeds 64 KiB")
+    try:
+        payload = json.loads(raw)
+    except (ValueError, UnicodeError):
+        raise RuntimeError("Public exam library returned invalid JSON") from None
+    if not (
+        isinstance(payload, dict)
+        and type(payload.get("page")) is int and payload["page"] == 1
+        and isinstance(payload.get("hasMore"), bool)
+        and isinstance(payload.get("exams"), list) and len(payload["exams"]) <= 1
+        and all(isinstance(exam, dict) and "id" in exam for exam in payload["exams"])
+    ):
+        raise RuntimeError("Public exam library returned an unexpected preview")
 
 
 def check_security_txt(host: str, *, open_url=urlopen, now: datetime | None = None) -> None:

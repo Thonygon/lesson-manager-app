@@ -1,0 +1,113 @@
+{
+  "scope": "Direct .from() dependencies by Expo API route and server module. Quoted arguments identify relations. Expressions are dynamic and require source review.",
+  "dynamic_arguments": {
+    "table": "Admin workspace helpers receive the relation from their caller in the same module.",
+    "resource.table": "Admin publishing uses the relation from the resource conversion result.",
+    "String(move.published_table)": "Admin rollback and archive use the relation recorded for the published resource.",
+    "resourceTable[kind]": "Practice regrading chooses the relation for the resource type."
+  },
+  "modules": {
+    "expo/src/app/api/admin-access+api.ts": [
+      "'plans'",
+      "'profiles'",
+      "'user_staff_roles'"
+    ],
+    "expo/src/app/api/admin-actions+api.ts": [
+      "'admin_overrides'",
+      "'explorer_moves'",
+      "'plans'",
+      "'profiles'",
+      "'user_staff_roles'",
+      "'user_subscriptions'",
+      "String(move.published_table)",
+      "resource.table"
+    ],
+    "expo/src/app/api/admin-ai+api.ts": [
+      "'ai_usage_logs'",
+      "'classio_ai_operations'",
+      "'classio_ai_runtime_approvals'",
+      "'classio_generation_intent_feedback'",
+      "'classio_model_card_reviews'",
+      "'classio_provider_attempts'",
+      "'classio_teacher_relevance_feedback_events'",
+      "'ml_experiment_runs'",
+      "'ml_experiments'",
+      "'ml_run_models'",
+      "'profiles'",
+      "'resource_exposure_events'",
+      "'resource_exposures'",
+      "'system_jobs'"
+    ],
+    "expo/src/app/api/admin-consumption+api.ts": [
+      "'classio_ai_operations'",
+      "'classio_app_country_daily'",
+      "'classio_app_visit_events'",
+      "'classio_document_export_events'",
+      "'classio_smart_tool_quota_charges'",
+      "'profiles'",
+      "'usage_tracking'",
+      "'user_staff_roles'",
+      "'user_subscriptions'"
+    ],
+    "expo/src/app/api/admin-explorer-move+api.ts": [
+      "'explorer_moves'",
+      "'profiles'"
+    ],
+    "expo/src/app/api/admin-workspace+api.ts": [
+      "'classio_program_generation_operations'",
+      "'profiles'",
+      "table"
+    ],
+    "expo/src/app/api/choose-role+api.ts": [
+      "'classio_legal_acceptances'",
+      "'profiles'"
+    ],
+    "expo/src/app/api/document-export-event+api.ts": [
+      "'classio_document_export_events'"
+    ],
+    "expo/src/app/api/practice-regrade+api.ts": [
+      "'practice_answers'",
+      "'practice_sessions'",
+      "'teacher_assignment_attempts'",
+      "'teacher_assignments'",
+      "'teacher_review_requests'",
+      "resourceTable[kind]"
+    ],
+    "expo/src/app/api/program-topic-videos+api.ts": [
+      "'learning_program_topic_videos'",
+      "'learning_programs'",
+      "'videos'"
+    ],
+    "expo/src/app/api/public-exams+api.ts": [
+      "'quick_exams'"
+    ],
+    "expo/src/app/api/student-connection+api.ts": [
+      "'teacher_student_links'",
+      "'teacher_student_subjects'"
+    ],
+    "expo/src/app/api/student-resource-signals+api.ts": [
+      "'practice_sessions'",
+      "'teacher_assignment_attempts'",
+      "'teacher_student_links'"
+    ],
+    "expo/src/app/api/teacher-connection-identities+api.ts": [
+      "'profiles'",
+      "'teacher_student_links'"
+    ],
+    "expo/src/server/google-calendar-inbound.ts": [
+      "'classio_google_calendar_events'",
+      "'classio_google_calendar_hidden_events'",
+      "'classio_google_calendar_imports'",
+      "'classio_google_calendar_sources'",
+      "'students'"
+    ],
+    "expo/src/server/google-calendar.ts": [
+      "'calendar_overrides'",
+      "'classio_google_calendar_credentials'",
+      "'profiles'",
+      "'schedules'",
+      "'student_schedule_freezes'",
+      "'students'"
+    ]
+  }
+}
