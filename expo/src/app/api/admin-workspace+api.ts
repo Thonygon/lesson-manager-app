@@ -8,8 +8,9 @@ async function rows(client: SupabaseClient, table: string, columns: string, orde
   return error ? { rows: [] as Row[], warning: `${table}: ${error.message || 'Unable to read rows.'}` } : { rows: (data ?? []) as unknown as Row[] };
 }
 
-async function count(client: SupabaseClient, table: string, filter?: { column: string; value: string | boolean }): Promise<{ count: number | null; warning?: string }> {
-  let query = client.from(table).select('*', { count: 'exact', head: true });
+async function count(client: SupabaseClient, table: string, filter?: { column: string; value: string | boolean }, column = '*'): Promise<{ count: number | null; warning?: string }> {
+  // PostgREST counts the full filtered set even when the source query is limited.
+  let query = client.from(table).select(column, { count: 'exact', head: true }).limit(1);
   if (filter) query = query.eq(filter.column, filter.value);
   const { count: total, error } = await query;
   if (table === 'classio_ai_reconciliation_cases' && ['42P01', 'PGRST205'].includes(error?.code || '')) return { count: null };
@@ -61,7 +62,7 @@ export async function GET(request: Request) {
       const resourceLinkCoverage = await rows(server, 'classio_ai_resource_link_coverage', 'feature_name,successful_operations,linked_resources,unlinked_operations,latest_finished_at', 'feature_name', 3, true);
       const [programGenerationLinks, programSkeletonLinks, coverGenerationLinks] = await Promise.all([
         count(server, 'classio_program_generation_operations'),
-        server.from('classio_program_generation_operations').select('*', { count: 'exact', head: true }).is('unit_number', null),
+        server.from('classio_program_generation_operations').select('*', { count: 'exact', head: true }).is('unit_number', null).limit(1),
         count(server, 'classio_cover_generation_resources'),
       ]);
       const programSkeletonCount = programSkeletonLinks.error ? null : programSkeletonLinks.count ?? 0;
@@ -73,11 +74,11 @@ export async function GET(request: Request) {
       return json({ globalMetrics: globalMetrics.error ? null : globalMetrics.data, platformCounts: { profiles: profiles.count, subscriptions: subscriptions.count, paymentEvents: paymentEvents.count, aiUsage: aiUsage.count, aiOperations: aiOperations.count, providerAttempts: providerAttempts.count, pendingAiOperations: pendingAiOperations.count, attemptsMissingUsage: attemptsMissingUsage.count, reconciliationCases: reconciliationCases.count, linkedAiResources: linkTotals?.linkedResources ?? null, linkedImageCovers: coverGenerationLinks.count, unlinkedAiOperations: linkTotals?.unlinkedOperations ?? null, linkEligibleAiOperations: linkTotals?.successfulOperations ?? null, programSkeletonLinks: programSkeletonCount, programUnitLinks: programGenerationLinks.count == null || programSkeletonCount == null ? null : programGenerationLinks.count - programSkeletonCount, pdfExportEvents: pdfExportEvents.count, wordExportEvents: wordExportEvents.count, failedExportEvents: failedExportEvents.count, pendingExportEvents: pendingExportEvents.count }, warnings: [profiles.warning, subscriptions.warning, paymentEvents.warning, aiUsage.warning, aiOperations.warning, providerAttempts.warning, pendingAiOperations.warning, attemptsMissingUsage.warning, reconciliationCases.warning, resourceLinkCoverage.warning, programGenerationLinks.warning, coverGenerationLinks.warning, programSkeletonLinks.error ? `classio_program_generation_operations: ${programSkeletonLinks.error.message}` : '', pdfExportEvents.warning, wordExportEvents.warning, failedExportEvents.warning, pendingExportEvents.warning, globalMetrics.error ? `classio_admin_global_account_metrics: ${globalMetrics.error.message}` : ''].filter(Boolean) });
     }
     if (section === 'resourcesA') {
-      const [worksheets, exams, lessonPlans] = await Promise.all(['worksheets', 'quick_exams', 'lesson_plans'].map((table) => count(server, table)));
+      const [worksheets, exams, lessonPlans] = await Promise.all(['worksheets', 'quick_exams', 'lesson_plans'].map((table) => count(server, table, undefined, 'id')));
       return json({ contentCounts: { worksheets: worksheets.count, exams: exams.count, lessonPlans: lessonPlans.count }, warnings: [worksheets.warning, exams.warning, lessonPlans.warning].filter(Boolean) });
     }
     if (section === 'resourcesB') {
-      const [videos, learningPrograms] = await Promise.all(['videos', 'learning_programs'].map((table) => count(server, table)));
+      const [videos, learningPrograms] = await Promise.all(['videos', 'learning_programs'].map((table) => count(server, table, undefined, 'id')));
       return json({ contentCounts: { videos: videos.count, learningPrograms: learningPrograms.count }, warnings: [videos.warning, learningPrograms.warning].filter(Boolean) });
     }
     if (section === 'staff') {
