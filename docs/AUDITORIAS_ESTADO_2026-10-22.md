@@ -11,9 +11,9 @@
 
 ## Incidente y prevención de Disk I/O — 18-12-2026
 
-Supabase avisó de consumo del presupuesto de Disk I/O. Hubo timeouts del monitor y de lecturas públicas. La actualización de Nano a Micro recuperó ambos recorridos. El corte de rendimiento encontró recuentos Admin que seleccionaban filas completas de recursos, incluidas tablas con contenido voluminoso. La corrección acota esas consultas y conserva los totales exactos. La equivalencia de recuentos se comprobó en vivo con lecturas de solo lectura. Quedan pendientes el despliegue, una comprobación con cuenta Admin y una semana de medición en Micro. [Evidencia del incidente y plan de prevención](CLASSIO_TECHNOLOGY_AUDIT.md#incidente-de-disk-io-de-supabase--18-12-2026).
+Supabase avisó de consumo del presupuesto de Disk I/O. Hubo timeouts del monitor y de lecturas públicas. La actualización de Nano a Micro recuperó ambos recorridos. El corte de rendimiento encontró recuentos Admin que seleccionaban filas completas de recursos, incluidas tablas con contenido voluminoso. La corrección acota esas consultas y conserva los totales exactos. La equivalencia de recuentos se comprobó en vivo con lecturas de solo lectura. La corrección se publicó en Expo Hosting. Quedan pendientes una comprobación con cuenta Admin y una semana de medición en Micro. [Evidencia del incidente y plan de prevención](CLASSIO_TECHNOLOGY_AUDIT.md#incidente-de-disk-io-de-supabase--18-12-2026).
 
-El monitor público incorpora una lectura anónima del catálogo de exámenes para detectar fallos en la ruta que consulta Supabase aunque la pantalla de acceso responda. La ruta devuelve `no-store` en los errores. Se verificó la lectura de prueba en producción. El monitor y las cabeceras actualizados quedan pendientes de publicación.
+El monitor público incorpora una lectura anónima del catálogo de exámenes para detectar fallos en la ruta que consulta Supabase aunque la pantalla de acceso responda. La ruta devuelve `no-store` en los errores. El monitor se publicó en GitHub y las cabeceras en Expo Hosting. Se verificaron en producción la lectura de prueba y la cabecera `no-store` del error HTTP 400.
 
 ## Reconciliación de código para lanzamiento oficial — 27-11-2026
 
