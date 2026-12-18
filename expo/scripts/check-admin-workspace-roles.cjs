@@ -8,17 +8,23 @@ const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.Modu
 let role = 'student';
 let validToken = true;
 const reads = [];
+const countRequests = [];
+const totals = { worksheets: 370, quick_exams: 51, lesson_plans: 865, videos: 139, learning_programs: 0 };
 const server = {
   from(table) {
     reads.push(table);
+    const options = { table };
     const query = {
-      select() { return query; },
+      select(columns, config) { Object.assign(options, { columns, ...config }); return query; },
       eq() { return query; },
       order() { return query; },
-      limit() { return query; },
+      limit(limit) { options.limit = limit; return query; },
       range() { return query; },
       async maybeSingle() { return { data: { role }, error: null }; },
-      then(resolve) { return Promise.resolve({ data: [], error: null }).then(resolve); },
+      then(resolve) {
+        if (options.count) countRequests.push(options);
+        return Promise.resolve({ data: [], count: totals[table], error: null }).then(resolve);
+      },
     };
     return query;
   },
@@ -28,7 +34,7 @@ new Function('module', 'exports', 'require', compiled)(moduleRef, moduleRef.expo
   if (name === '@supabase/supabase-js') return { createClient: (_url, key) => key === 'server-key' ? server : { auth: { getUser: async () => validToken ? { data: { user: { id: 'actor' } }, error: null } : { data: { user: null }, error: new Error('expired') } } } };
   return require(name);
 });
-const request = (token) => new Request('https://classio.test/api/admin-workspace?section=staff', { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+const request = (token, section = 'staff') => new Request(`https://classio.test/api/admin-workspace?section=${section}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
 
 async function main() {
   const names = ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_SECRET_KEY'];
@@ -56,7 +62,14 @@ async function main() {
     assert.equal(response.headers.get('cache-control'), 'private, no-store');
     assert.deepEqual(reads, ['profiles', 'user_staff_roles', 'profiles']);
     assert.deepEqual((await response.json()).platformAdmins.rows, []);
-    process.stdout.write('Admin workspace role and expired-token matrix passed.\n');
+    const resourcesA = await GET(request('valid', 'resourcesA'));
+    assert.equal(resourcesA.status, 200);
+    assert.deepEqual((await resourcesA.json()).contentCounts, { worksheets: 370, exams: 51, lessonPlans: 865 });
+    const resourcesB = await GET(request('valid', 'resourcesB'));
+    assert.equal(resourcesB.status, 200);
+    assert.deepEqual((await resourcesB.json()).contentCounts, { videos: 139, learningPrograms: 0 });
+    assert.deepEqual(countRequests, Object.keys(totals).map(table => ({ table, columns: 'id', count: 'exact', head: true, limit: 1 })));
+    process.stdout.write('Admin workspace role, expired-token, and bounded exact-count fixtures passed.\n');
   } finally {
     for (const name of names) previous[name] === undefined ? delete process.env[name] : process.env[name] = previous[name];
   }
