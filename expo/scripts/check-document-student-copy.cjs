@@ -102,9 +102,52 @@ assert.ok(vocabularyStudent.lines.includes('1. communal: Give a synonym.'));
 assert.ok(vocabularyStudent.lines.includes('2. Define perspective.'));
 assert.ok(vocabularyStudent.lines.includes('3. Use remote in a sentence.'));
 assert.ok(!vocabularyStudent.lines.some((line) => line.includes('shared')));
-assert.deepEqual(loaded.exports.resourceSections(vocabularyExam, 'answers')[0].lines, [
-  '1. shared', '2. a point of view', '3. We visited a remote village.',
-]);
+const vocabularyAnswers = [
+  '1. communal: Give a synonym. — shared',
+  '2. Define perspective. — a point of view',
+  '3. Use remote in a sentence. — We visited a remote village.',
+];
+assert.deepEqual(loaded.exports.resourceSections(vocabularyExam, 'answers')[0].lines, vocabularyAnswers);
+assert.deepEqual(loaded.exports.resourceSections(vocabularyExam, 'teacher').at(-1).lines, vocabularyAnswers);
+
+const editorSource = fs.readFileSync(path.join(__dirname, '../src/components/resource-editor.tsx'), 'utf8');
+const editorCode = ts.transpileModule(editorSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
+const editor = { exports: {} };
+const editorStates = [];
+let stateIndex = 0;
+new Function('module', 'exports', 'require', editorCode)(editor, editor.exports, (name) => {
+  if (name === 'react/jsx-runtime') return require(name);
+  if (name === 'react') return {
+    useMemo: (compute) => compute(),
+    useState: (initial) => {
+      const index = stateIndex++;
+      if (!(index in editorStates)) editorStates[index] = typeof initial === 'function' ? initial() : initial;
+      return [editorStates[index], (next) => { editorStates[index] = next; }];
+    },
+  };
+  if (name === 'react-native') return { StyleSheet: { create: (value) => value }, Text: 'Text', View: 'View' };
+  if (name === '@/components/ui') return { Button: 'Button', Disclosure: 'Disclosure', Field: 'Field' };
+  if (name === '@/providers/app-preferences') return { useAppPreferences: () => ({ language: 'en', t: (key) => key }) };
+  if (name === '@/theme') return { colors: {} };
+  throw new Error(`Unexpected editor dependency: ${name}`);
+});
+let editedVocabulary;
+const renderEditor = () => {
+  stateIndex = 0;
+  return editor.exports.ResourceEditor({ document: vocabularyExam, examMode: true, onApply: (value) => { editedVocabulary = value; } });
+};
+function editorNode(tree, type, value) {
+  if (Array.isArray(tree)) return tree.map((node) => editorNode(node, type, value)).find(Boolean);
+  if (!tree?.props) return undefined;
+  if (tree.type === type && (value === undefined || tree.props.value === value)) return tree;
+  return editorNode(tree.props.children, type, value);
+}
+editorNode(renderEditor(), 'Field', 'communal').props.onChangeText('collective');
+editorNode(renderEditor(), 'Field', 'Give a synonym.').props.onChangeText('Provide a synonym.');
+editorNode(renderEditor(), 'Button').props.onPress();
+assert.deepEqual(editedVocabulary.exam_data.sections[0].questions[0], { word: 'collective', task: 'Provide a synonym.' });
+assert.equal(vocabularyExam.exam_data.sections[0].questions[0].word, 'communal');
+assert.equal(loaded.exports.resourceSections(editedVocabulary, 'answers')[0].lines[0], '1. collective: Provide a synonym. — shared');
 
 const responseSpace = loaded.exports.resourceSections({ exam_data: { duration_minutes: 45, sections: [{ type: 'short_answer', title: 'Short response', questions: ['Explain the result.'] }, { type: 'writing_prompt', title: 'Writing', questions: ['Write a paragraph.'] }, { type: 'fill_in_blank', title: 'Complete', questions: ['The result is ___.'] }] } }, 'student');
 assert.equal(responseSpace[0].lines.filter((line) => line === '_'.repeat(50)).length, 2);

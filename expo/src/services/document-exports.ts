@@ -431,7 +431,11 @@ function examSections(detail: Record<string, unknown>, variant: ResourceVariant,
       });
       flatOffset += questions.length;
       if (answers.some((answer) => answer.trim())) {
-        output.push({ heading: `${COPY[locale].answerKey} · ${String(keyedSections[sectionIndex]?.title || section.title || sectionIndex + 1)}`, lines: answers.map((answer, index) => `${index + 1}. ${answer}`), pdfPageBreak: variant !== 'answers' && sectionIndex === 0 });
+        const lines = answers.map((answer, index) => {
+          const prompt = section.type === 'vocabulary' ? withoutQuestionNumber(vocabularyQuestionPrompt(questions[index])) : '';
+          return `${index + 1}. ${[prompt, answer].filter(Boolean).join(' — ')}`;
+        });
+        output.push({ heading: `${COPY[locale].answerKey} · ${String(keyedSections[sectionIndex]?.title || section.title || sectionIndex + 1)}`, lines, pdfPageBreak: variant !== 'answers' && sectionIndex === 0 });
       }
     }
   }

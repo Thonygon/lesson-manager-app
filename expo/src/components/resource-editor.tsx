@@ -45,6 +45,12 @@ function collectExamFields(document: Record<string, unknown>): EditableField[] {
       if (isScalar(rawQuestion)) { add(rawQuestion, base); return; }
       if (!rawQuestion || typeof rawQuestion !== 'object' || Array.isArray(rawQuestion)) return;
       const question = rawQuestion as Record<string, unknown>;
+      if (section.type === 'vocabulary') {
+        for (const field of ['word', 'task']) {
+          const value = question[field];
+          if (typeof value === 'string' && value.trim()) add(value, [...base, field]);
+        }
+      }
       EXAM_QUESTION_FIELDS.forEach((field) => {
         const value = question[field];
         if (field === 'options' && (!Array.isArray(value) || !value.every(isScalar))) return;
