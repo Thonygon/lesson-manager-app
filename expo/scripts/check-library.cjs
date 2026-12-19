@@ -34,6 +34,19 @@ async function test() {
   }
   const xml = await (await run('sitemap.xml')).text();
   assert.ok(xml.includes('worksheet-501</loc>'));
+  const library = await (await run('library')).text();
+  for (const subject of ['english','spanish']) {
+    for (const level of ['a1','a2','b1','b2']) {
+      const slug = subject+'-'+level;
+      assert.ok(xml.includes('/learn/'+slug+'</loc>') && library.includes('/learn/'+slug+'"'));
+      const page = await (await run(slug)).text();
+      assert.equal(page.includes('/learn/worksheet-501"'),slug === 'english-a2');
+      assert.ok(page.includes('<strong lang='));
+    }
+  }
+  const detail = await (await run('worksheet-1')).text();
+  assert.ok(detail.includes('/learn/english-a2"') && detail.includes('A2 English Worksheet'));
+  assert.ok(detail.includes('/learn/ai-worksheet-generator"'));
   for (const subject of ['english', 'spanish']) {
     const slug = 'private-'+subject+'-lessons-istanbul';
     const html = await (await run(slug)).text();

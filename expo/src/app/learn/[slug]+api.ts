@@ -25,12 +25,15 @@ function page(slug: string, title: string, intro: string, content: string, type 
   const json = JSON.stringify({ '@context': 'https://schema.org', '@type': type, name: title, description: intro, url, inLanguage: lang, ...education,
     publisher: { '@type': 'Organization', name: 'Master Classio', url: 'https://masterclassio.com/' } }).replaceAll('<', '\\u003c');
   const heading = escapeHtml(title);
+  const context = [education.educationalLevel,education.teaches,education.learningResourceType]
+    .filter(value => value && !title.toLowerCase().includes(value.toLowerCase())).join(' ');
+  const searchTitle = heading + (context ? ' – '+escapeHtml(context) : '');
   const desc = escapeHtml(intro);
   return new Response(`<!doctype html><html lang="${lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${heading} | Master Classio</title><meta name="description" content="${desc}">
+<title>${searchTitle} | Master Classio</title><meta name="description" content="${desc}">
 ${alternates}<link rel="canonical" href="${url}"><link rel="stylesheet" href="/practice/lesson.css">
-<meta property="og:title" content="${heading}"><meta property="og:description" content="${desc}"><meta property="og:url" content="${url}">
+<meta property="og:title" content="${searchTitle}"><meta property="og:description" content="${desc}"><meta property="og:url" content="${url}">
 <script type="application/ld+json">${json}</script></head>
 <body><nav><a href="/">Master Classio</a>${link('library',lang === 'tr' ? 'Kaynaklar' : lang === 'es' ? 'Biblioteca' : 'Teaching library')}</nav>
 <main><header><h1 dir="auto">${heading}</h1><p dir="auto">${desc}</p></header>${content}</main>
@@ -153,6 +156,25 @@ const collections = {
   c1: ['C1 advanced resources','Explore nuance and register. Summarise an argument for two audiences and compare your choices.'],
   c2: ['C2 proficiency resources','Work on precision and style. Rephrase a passage for a different audience, then explain which subtleties would be lost in a literal paraphrase.'],
 } as const;
+// Keep each combined collection useful even before opening a resource.
+const workshops: Record<string, [string,string,string]> = {
+  'english-a1': ['Introduce a classmate','I’m Sam. I live in Leeds. I like music.','Replace the three details with your own. Ask a partner where they live, then introduce them using “This is…”'],
+  'english-a2': ['Arrange a new meeting time','I can’t meet at four. Are you free at six instead?','Suggest another time and give a reason. Swap roles and confirm the final time and place in a short message.'],
+  'english-b1': ['Tell a travel story','While I was waiting for the train, I realised my bag was missing.','Add two events and an ending. Ask a listener to retell the events in order and check where the bag ended up.'],
+  'english-b2': ['Weigh a proposal','Although a four-day week could cut commuting costs, longer shifts might make childcare harder.','Present one benefit and one drawback of flexible hours. Propose a compromise and respond to an objection with a concrete example.'],
+  'spanish-a1': ['Order a snack','Hola, quiero un bocadillo y un agua, por favor. ¿Cuánto es?','Change the food and drink. Take turns being the customer and the server, then write the price you heard.'],
+  'spanish-a2': ['Describe yesterday','Ayer salí de casa a las ocho y llegué tarde al trabajo.','Change the times and destination. Ask your partner “¿Qué pasó?” and add a reason using “porque”.'],
+  'spanish-b1': ['Give advice to a friend','Si estás buscando piso, te recomiendo que visites el barrio por la noche.','Suggest two things to check before renting. Explain each suggestion and ask which matters more to your partner.'],
+  'spanish-b2': ['Negotiate a city policy','Aunque el centro necesita menos tráfico, convendría ampliar el transporte público antes de restringir el acceso.','Argue from the perspective of a shop owner, then a resident. Write a compromise using “siempre que” and the subjunctive.'],
+};
+const workshopTitle = (slug: string) => {
+  const [subject,level] = slug.split('-');
+  return level.toUpperCase()+' '+(subject === 'english' ? 'English' : 'Spanish')+' teaching resources';
+};
+const workshopLinks = (filter?: string) => Object.keys(workshops)
+  .filter(key => !filter || key.split('-').includes(filter))
+  .map(key => link(key,workshopTitle(key))).join(' · ');
+
 const collectionLinks = Object.entries(collections).map(([key,[title]]) => link(key,title)).join(' · ');
 
 export async function GET(request: Request) {
@@ -188,21 +210,28 @@ export async function GET(request: Request) {
   try {
     if (slug === 'sitemap.xml') {
       const groups = await Promise.all(keys.map(kind => directory(kind,true)));
-      const paths = ['library',...Object.keys(guides),...Object.keys(lessons),...keys,...guideRoutes.filter(item => item.lang !== 'en').map(item => item.slug),...Object.keys(collections),...tutoring.filter(item => item.lang !== 'tr').map(item => item.slug),...groups.flat().map(item => item.slug)];
+      const paths = ['library',...Object.keys(workshops),...Object.keys(guides),...Object.keys(lessons),...keys,...guideRoutes.filter(item => item.lang !== 'en').map(item => item.slug),...Object.keys(collections),...tutoring.filter(item => item.lang !== 'tr').map(item => item.slug),...groups.flat().map(item => item.slug)];
       return new Response('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + paths.map(path => '<url><loc>'+origin+'/learn/'+path+'</loc></url>').join('') + '</urlset>',
         { headers: { ...headers, 'Content-Type': 'application/xml; charset=utf-8' } });
     }
     if (slug === 'library') return page(slug,'Classio teaching library','Browse public resources by type or try a sample activity.',
-      '<section><h2>By subject and CEFR level</h2>'+collectionLinks+'</section><section><h2>Public materials</h2><nav>'+keys.map(kind => link(kind,kinds[kind][1])).join('')+'</nav></section><section><h2>Teacher tools</h2>'+guideLinks+'<p>'+link(translations.es['ai-lesson-planner'][0],'Herramientas en español')+' · '+link(translations.tr['ai-lesson-planner'][0],'Türkçe araçlar')+'</p></section><aside>'+lessonLinks+'</aside>', 'CollectionPage');
-    if (Object.hasOwn(collections,slug)) {
-      const [title,intro] = collections[slug as keyof typeof collections];
+      '<section><h2>Choose a language and level</h2>'+workshopLinks()+'</section><section><h2>By subject and CEFR level</h2>'+collectionLinks+'</section><section><h2>Public materials</h2><nav>'+keys.map(kind => link(kind,kinds[kind][1])).join('')+'</nav></section><section><h2>Teacher tools</h2>'+guideLinks+'<p>'+link(translations.es['ai-lesson-planner'][0],'Herramientas en español')+' · '+link(translations.tr['ai-lesson-planner'][0],'Türkçe araçlar')+'</p></section><aside>'+lessonLinks+'</aside>', 'CollectionPage');
+    if (Object.hasOwn(collections,slug) || Object.hasOwn(workshops,slug)) {
+      const [subject,level] = slug.split('-');
+      const [title,intro] = level
+        ? [workshopTitle(slug), collections[level as keyof typeof collections][1]]
+        : collections[slug as keyof typeof collections];
+      const [activity,example,prompt] = workshops[slug] || [];
+      const start = level
+        ? '<section><h2>'+activity+'</h2><strong lang="'+(subject === 'english' ? 'en' : 'es')+'">'+example+'</strong><p>'+prompt+'</p></section>'
+        : '<nav>'+workshopLinks(slug)+'</nav>';
       const groups = await Promise.all(keys.map(async kind => {
-        const items = (await directory(kind,false)).filter(item => item.subject === slug || item.level === slug);
+        const items = (await directory(kind,false)).filter(item => level ? item.subject === subject && item.level === level : item.subject === slug || item.level === slug);
         if (!items.length) return '';
         return '<section><h2>'+kinds[kind][1]+' · '+items.length+'</h2><ul>'+
           items.map(item => '<li dir="auto">'+link(item.slug,item.label)+'</li>').join('')+'</ul></section>';
       }));
-      return page(slug,title,intro,filterBox+groups.join('')+'<aside>'+collectionLinks+'</aside>','CollectionPage');
+      return page(slug,title,intro,start+filterBox+groups.join('')+'<aside>'+collectionLinks+'</aside>','CollectionPage');
     }
     if (Object.hasOwn(kinds,slug)) {
       const kind = slug as Kind;
@@ -234,11 +263,15 @@ export async function GET(request: Request) {
       video: ['Watch with a purpose', 'What do you already know about '+focus+'? Pause halfway and predict what comes next. At the end, note one detail that confirmed or changed your prediction.'],
       oral_presentation: ['Rehearsal prompt', 'Introduce '+focus+' in one sentence. Give a concrete example, explain why it matters and finish with a question for your audience.'],
     };
+    const workshop = (subject+'-'+level).toLowerCase();
+    const combined = Object.hasOwn(workshops,workshop) ? link(workshop,workshopTitle(workshop)) : '';
+    const guide = Object.entries(guides).find(([,copy]) => copy[1] === kind);
+    const tool = guide ? link(guide[0],guide[1][0]) : link('ai-lesson-planner','Plan a lesson');
     const related = [subject,level].map(value => value.toLowerCase()).filter(value => Object.hasOwn(collections,value))
       .map(value => link(value,collections[value as keyof typeof collections][0])).join('');
     const [activity,task] = activities[kind];
     const summary = [...new Set([clean(row.topic),clean(row[extra]),counts,exercises])].filter(x=>x && x!==title).map(x=>'<p dir="auto">'+escapeHtml(x)+'</p>').join('');
-    return page(slug,title,info + " — " + topic,`<section><h2>${label} overview</h2>${summary}<a href="/?resourceKind=${kind}&amp;resourceId=${id}">Open this resource in Classio</a></section><aside><h2>${activity}</h2><p>${task}</p></aside><section><h2>Teaching tip</h2>${tip}</section><nav>${related}${link(kind,'Browse similar materials')}${link('ai-lesson-planner','Plan a lesson')}</nav>`, 'LearningResource', 'en', { learningResourceType: label, ...(level ? { educationalLevel: level } : {}), about: topic });
+    return page(slug,title,info + " — " + topic,`<section><h2>${label} overview</h2>${summary}<a href="/?resourceKind=${kind}&amp;resourceId=${id}">Open this resource in Classio</a></section><aside><h2>${activity}</h2><p>${task}</p></aside><section><h2>Teaching tip</h2>${tip}</section><nav>${combined}${related}${link(kind,'Browse similar materials')}${tool}</nav>`, 'LearningResource', 'en', { learningResourceType: label, ...(subject ? { teaches: subject.replace(/^./,c => c.toUpperCase()) } : {}), ...(level ? { educationalLevel: level } : {}), about: topic });
   } catch {
     return new Response('Temporarily unavailable', { status: 503, headers: { ...headers,'Retry-After':'60' } });
   }
