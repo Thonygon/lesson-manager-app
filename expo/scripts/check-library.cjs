@@ -15,12 +15,23 @@ global.fetch = async input => {
   if (id === 'eq.3') return Response.json({}, {status:403});
   const count = url.pathname.endsWith('/worksheets') && !id && url.searchParams.get('offset') === '0' ? 500 : 1;
   return Response.json(Array.from({length:count},(_,i)=>({
-    level_or_band: 'A2', topic: 'Travel & food', total_units: 4, id: Number(url.searchParams.get('offset')) + i + 1, title:'</script><script>alert(1)</script>', author_name:'hidden',
+    subject: i % 2 ? 'English' : 'english', level_or_band: 'A2', topic: 'Travel & food', total_units: 4, id: Number(url.searchParams.get('offset')) + i + 1, title:'</script><script>alert(1)</script>', author_name:'hidden',
   })));
 };
 async function test() {
   for (const slug of ['other-1','worksheet-1x','exam-0','__proto__','plan-']) assert.equal((await run(slug)).status,404);
   assert.equal(seen.length,0);
+  for (const slug of ['english','a2']) {
+    const html = await (await run(slug)).text();
+    assert.ok(html.includes('/learn/worksheet-1"') && html.includes('/learn/worksheet-2"'));
+    assert.ok(html.includes('/learn/worksheet-501"'));
+  }
+  for (const [slug,lang] of [['ai-exam-generator','en'],['generador-de-examenes-ia','es'],['yapay-zeka-sinav-hazirlama','tr']]) {
+    const html = await (await run(slug)).text();
+    assert.ok(html.includes('<html lang="'+lang+'">'));
+    assert.ok(html.includes('tool=exam'));
+    assert.equal(html.match(/hreflang=/g).length,3);
+  }
   const xml = await (await run('sitemap.xml')).text();
   assert.ok(xml.includes('worksheet-501</loc>'));
   for(const kind of ['exam','program','plan','video','oral_presentation','worksheet']) {
