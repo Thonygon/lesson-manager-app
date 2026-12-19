@@ -7,6 +7,7 @@ import {
   ActivityIndicator,
   Image,
   Linking,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -243,6 +244,11 @@ export default function HomeScreen() {
       <Head>
         <title>{copy.metaTitle}</title>
         <meta name="description" content={copy.metaDescription} />
+        <link rel="canonical" href="https://app.masterclassio.com/" />
+        <meta property="og:type" content="website" />
+        <meta property="og:url" content="https://app.masterclassio.com/" />
+        <meta property="og:title" content={copy.metaTitle} />
+        <meta property="og:description" content={copy.metaDescription} />
       </Head>
       <View style={{ flex: 1 }}>
       <ScrollView ref={pageRef} contentContainerStyle={styles.page}>
@@ -293,6 +299,19 @@ export default function HomeScreen() {
 
           <View style={styles.section} onLayout={(event) => { resourcesY.current = event.nativeEvent.layout.y; }}>
             <SectionHeading eyebrow={copy.libraryEyebrow} title={audienceView === 'teacher' ? copy.libraryTeacherTitle : copy.libraryTitle} body={copy.libraryBody} />
+            {Platform.OS === 'web' && (
+              <View style={styles.practiceLinks}>
+                <a style={{ color: colors.primary, fontWeight: 600 }} href="/practice/english-a2-daily-routines.html">
+                  {{ en: 'A2 English · Daily routines worksheet', tr: 'A2 İngilizce · Günlük rutinler çalışma kâğıdı', es: 'Inglés A2 · Ficha de rutinas diarias' }[language]}
+                </a>
+                <a style={{ color: colors.primary, fontWeight: 600 }} href="/practice/spanish-a1-cafe.html">
+                  {{ en: 'A1 Spanish · Ordering at a café', tr: 'A1 İspanyolca · Kafede sipariş verme', es: 'Español A1 · Pedir en una cafetería' }[language]}
+                </a>
+                <a style={{ color: colors.primary, fontWeight: 600 }} href="https://masterclassio.com/education/">
+                  {{ en: 'Private English and Spanish lessons in Istanbul', tr: 'İstanbul’da İngilizce ve İspanyolca özel ders', es: 'Clases particulares de inglés y español en Estambul' }[language]}
+                </a>
+              </View>
+            )}
             {sharedResourceError ? <View style={styles.notice}><Text style={styles.noticeTitle}>{sharedResourceError}</Text></View> : null}
             {selected ? <PublicResourceViewer selected={selected} mode={audienceView} onClose={() => setSelected(null)} onSaveAfterSignIn={async (resource) => { await savePublicResourceHandoff({ kind: resource.kind, id: resource.id, title: resource.title }); router.push('/sign-in'); }} /> : <>
             <TabRail accessibilityLabel={audienceView === 'teacher' ? copy.libraryTeacherTitle : copy.libraryTitle} value={kind} onChange={(value) => { setKind(value as PublicResourceKind); setStage('All stages'); setLevel('All levels'); setExerciseFilter('All exercises'); setSelected(null); }} items={resourceKinds.map((key) => ({ value: key, label: `${RESOURCE_META[key].icon} ${copy[RESOURCE_META[key].label]}` }))} />
@@ -387,5 +406,6 @@ const styles = StyleSheet.create({
   goalSection: { borderTopWidth: 1, borderTopColor: colors.line }, goalLayout: { flexDirection: 'row', gap: 22 }, goalLayoutCompact: { flexDirection: 'column', alignItems: 'stretch' }, goalPanelCompact: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', width: '100%', minWidth: 0 }, goalForm: { flex: 1.2, backgroundColor: colors.surface, borderRadius: 22, padding: 24, borderWidth: 1, borderColor: colors.line }, goalFilters: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 }, goalFilterCell: { flexGrow: 1, flexBasis: 190, minWidth: 180, gap: 5 }, goalFilterLabel: { color: colors.ink, fontSize: 10, fontWeight: '800' }, fieldLabel: { color: colors.inkSecondary, fontSize: 12, fontWeight: '800', marginTop: 14, marginBottom: 8 }, wrapChoices: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 }, inputRow: { flexDirection: 'row', gap: 12 }, inputCell: { flex: 1 }, rateHint: { color: colors.muted, fontSize: 11, marginVertical: 10 }, recommendation: { color: colors.primary, backgroundColor: colors.primarySoft, fontSize: 13, lineHeight: 20, fontWeight: '800', borderRadius: 12, padding: 12, marginTop: 14 }, goalResult: { flex: 0.8, minHeight: 390, backgroundColor: colors.navDark, borderRadius: 22, padding: 26, justifyContent: 'center' }, goalResultIdle: { alignItems: 'center' }, resultIcon: { fontSize: 38 }, resultTitle: { color: colors.inverse, fontSize: 20, fontWeight: '900', marginTop: 15 }, resultBody: { color: colors.subtle, fontSize: 13, lineHeight: 20, marginTop: 5, textAlign: 'center' }, resultTop: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between', alignItems: 'center' }, resultKicker: { color: '#93C5FD', fontSize: 10, fontWeight: '900', letterSpacing: 1 }, feasibility: { color: colors.inverse, fontSize: 12, fontWeight: '900' }, goalAmount: { color: colors.inverse, fontSize: 44, fontWeight: '900', letterSpacing: -1, marginTop: 24 }, metrics: { flexDirection: 'row', gap: 8, marginVertical: 26 }, metricsPhone: { flexWrap: 'wrap' }, metric: { flexGrow: 1, flexBasis: 88, backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 13, padding: 12 }, metricValue: { color: colors.inverse, fontSize: 22, fontWeight: '900' }, metricLabel: { color: colors.subtle, fontSize: 9, marginTop: 3 }, advice: { color: colors.inverseMuted, fontSize: 13, lineHeight: 20, marginBottom: 22 }, secondaryButton: { borderWidth: 1, borderColor: colors.lineStrong, borderRadius: 12, padding: 13, alignItems: 'center' }, secondaryButtonText: { color: colors.inverse, fontSize: 13, fontWeight: '800' },
   finalCta: { backgroundColor: colors.navDark, borderRadius: 28, padding: 54, alignItems: 'center', marginVertical: 40 }, finalEyebrow: { color: colors.inverseMuted, fontSize: 10, fontWeight: '900', letterSpacing: 1.2 }, finalTitle: { color: colors.inverse, fontSize: 38, lineHeight: 45, fontWeight: '900', textAlign: 'center', maxWidth: 760, marginTop: 12 }, finalTitleCompact: { fontSize: 28, lineHeight: 35 }, finalBody: { color: colors.inverseMuted, fontSize: 15, lineHeight: 23, textAlign: 'center', maxWidth: 620, marginTop: 13 }, lightButton: { backgroundColor: '#FFFFFF', borderRadius: 12, paddingHorizontal: 22, paddingVertical: 14, marginTop: 24 }, lightButtonText: { color: '#1D4ED8', fontWeight: '900' },
   footer: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10, paddingTop: 20, borderTopWidth: 1, borderTopColor: colors.line }, footerBrand: { color: colors.ink, fontSize: 13, fontWeight: '900', letterSpacing: 1.4 }, footerText: { color: colors.subtle, fontSize: 12 }, stack: { flexDirection: 'column', alignItems: 'stretch' },
+  practiceLinks: { flexDirection: "row", flexWrap: "wrap", gap: 16, paddingVertical: 10 },
   footerLegal: { color: colors.primary, fontSize: 12, fontWeight: '800' },
 });
