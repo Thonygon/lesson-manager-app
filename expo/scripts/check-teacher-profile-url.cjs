@@ -1,0 +1,14 @@
+const assert = require('node:assert/strict');
+const ts = require('typescript');
+const src = require('node:fs').readFileSync('src/lib/teacher-profile-url.ts','utf8');
+const api = {};
+new Function('exports',ts.transpile(src,{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}))(api);
+const url = api.teacherProfileUrl;
+const id = '00000000-0000-4000-8000-000000000001';
+const token = Buffer.from(id.replaceAll('-',''),'hex').toString('base64url');
+assert.equal(url(id,'Ana García',true),'https://masterclassio.com/teachers/ana-garcia-'+token);
+assert.equal(url(id,'İpek Işık',true),'https://masterclassio.com/teachers/ipek-isik-'+token);
+assert.equal(url(id,'Ana',false),'');
+assert.equal(url('invalid','Ana',true),'');
+assert.notEqual(url(id,'Ana',true),url(id.replace(/1$/,'2'),'Ana',true));
+console.log('Profile URL compatibility, duplicate names, invalid IDs and withdrawal passed.');

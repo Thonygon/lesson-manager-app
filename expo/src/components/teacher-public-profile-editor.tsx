@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, Share, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ActionFeedback, Button, Field, Panel } from '@/components/ui';
 import { useAppPreferences } from '@/providers/app-preferences';
@@ -7,6 +7,7 @@ import type { ClassioRecord } from '@/services/classio-data';
 import { getMyTeacherPublicProfile, saveMyTeacherPublicProfile, type TeacherPublicProfile } from '@/services/teacher-public-profile';
 import { privacyNoticeUrl } from '@/lib/privacy-notices';
 import { normalizeTeachingLanguages, teachingLanguageLabel } from '@/lib/teaching-languages';
+import { teacherProfileUrl } from '@/lib/teacher-profile-url';
 import { colors } from '@/theme';
 
 function values(value: unknown): string[] { return Array.isArray(value) ? value.map(String).filter(Boolean) : []; }
@@ -27,7 +28,7 @@ export function TeacherPublicProfileEditor({ account, communityVisible }: { acco
   const [acknowledged, setAcknowledged] = useState(false);
   const [message, setMessage] = useState('');
   const [tone, setTone] = useState<'error' | 'success'>('success');
-  const [publicId, setPublicId] = useState('');
+  const [publishedUrl, setPublishedUrl] = useState('');
   useEffect(() => {
     let active = true;
     void getMyTeacherPublicProfile().then((saved) => {
@@ -40,7 +41,7 @@ export function TeacherPublicProfileEditor({ account, communityVisible }: { acco
         avatar_url: String(account.avatar_url || ''), contact_email: String(account.email || ''), contact_phone: String(account.phone_number || ''),
         show_community_email: Boolean(account.show_community_contact && account.email), show_community_phone: false, show_web_email: false, show_web_phone: false, published_web: false,
       });
-      setPublicId(saved?.public_id || '');
+      setPublishedUrl(saved ? teacherProfileUrl(saved.public_id, saved.professional_name, saved.published_web) : '');
       setReady(true);
     }).catch(() => { if (active) { setMessage(t('education.loadFailed')); setTone('error'); setReady(true); } });
     return () => { active = false; };
@@ -64,10 +65,31 @@ export function TeacherPublicProfileEditor({ account, communityVisible }: { acco
     setSaving(true); setMessage('');
     try {
       const id = await saveMyTeacherPublicProfile({ ...card, country: String(account.country || ''), city: '' });
-      setPublicId(id); setAcknowledged(false); setTone('success'); setMessage(t('education.saved'));
+      setPublishedUrl(teacherProfileUrl(id, card.professional_name, card.published_web)); setAcknowledged(false); setTone('success'); setMessage(t('education.saved'));
     } catch (reason) {
       setTone('error'); setMessage(reason instanceof Error ? reason.message : t('education.saveFailed'));
     } finally { setSaving(false); }
+  };
+  const [shareLabel,copyLabel,done,manual] = {
+    en: ['Share profile','Copy link','Profile link copied','Select the link above to copy it.'],
+    es: ['Compartir perfil','Copiar enlace','Enlace copiado','Selecciona el enlace de arriba para copiarlo.'],
+    tr: ['Profili paylaş','Bağlantıyı kopyala','Bağlantı kopyalandı','Kopyalamak için yukarıdaki bağlantıyı seçin.'],
+  }[language];
+  const shareProfile = async (copy: boolean) => {
+    if (!publishedUrl || !card?.published_web || !communityVisible || saving) return;
+    try {
+      if (Platform.OS !== 'web') {
+        await Share.share({ message: publishedUrl });
+      } else if (!copy && typeof navigator.share === 'function') {
+        await navigator.share({ url: publishedUrl });
+      } else {
+        await navigator.clipboard.writeText(publishedUrl);
+        setTone('success'); setMessage(done);
+      }
+    } catch (reason) {
+      if (reason instanceof Error && reason.name === 'AbortError') return;
+      setTone('error'); setMessage(manual);
+    }
   };
   return <Panel style={styles.panel}>
     <Text accessibilityRole="header" style={styles.title}>{t('education.title')}</Text>
@@ -96,13 +118,23 @@ export function TeacherPublicProfileEditor({ account, communityVisible }: { acco
       {card.published_web ? <Toggle checked={acknowledged} label={t('education.notice')} onPress={() => setAcknowledged((value) => !value)} /> : null}
       <View style={styles.preview}><Text style={styles.label}>{t('education.preview')}</Text><Text style={styles.previewName}>{card.professional_name}</Text><Text style={styles.help}>{card.headline}</Text><Text style={styles.help}>{card.biography}</Text><Text style={styles.help}>{[card.subjects.join(', '), card.teaching_languages.map((value) => teachingLanguageLabel(value, language)).join(', '), String(account.country || '')].filter(Boolean).join(' · ')}</Text>{card.show_web_email ? <Text style={styles.help}>{card.contact_email}</Text> : null}{card.show_web_phone ? <Text style={styles.help}>{card.contact_phone}</Text> : null}<Text style={styles.help}>{t('education.contactViaClassio')}</Text></View>
       <Button disabled={saving} onPress={() => void save()}>{saving ? t('common.saving') : t('education.save')}</Button>
-      {publicId && card.published_web ? <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(`https://masterclassio.com/education/teacher/?id=${encodeURIComponent(publicId)}`)}><Text style={styles.link}>{t('education.publicId')} ↗</Text></Pressable> : null}
+      {publishedUrl && card.published_web && communityVisible && !saving ? <View style={styles.preview}>
+        <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(publishedUrl)}>
+          <Text style={styles.link}>{t('education.publicId')} ↗</Text>
+        </Pressable>
+        <Text selectable style={styles.url}>{publishedUrl}</Text>
+        <View style={styles.fields}>
+          <Button secondary onPress={() => void shareProfile(false)}>{shareLabel}</Button>
+          {Platform.OS === 'web' ? <Button secondary onPress={() => void shareProfile(true)}>{copyLabel}</Button> : null}
+        </View>
+      </View> : null}
     </>}
     <ActionFeedback message={message} tone={tone} onDismiss={(shown) => setMessage((current) => current === shown ? '' : current)} />
   </Panel>;
 }
 
 const styles = StyleSheet.create({
+  url: { color: colors.ink, fontSize: 14, lineHeight: 20 },
   panel: { gap: 8 }, title: { color: colors.ink, fontSize: 17, fontWeight: '900' }, help: { color: colors.muted, fontSize: 11, lineHeight: 18 }, label: { color: colors.ink, fontSize: 11, fontWeight: '800', marginTop: 5 },
   fields: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, field: { flex: 1, minWidth: 140 }, toggle: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', paddingVertical: 6 }, check: { color: colors.primary, fontSize: 20 }, toggleText: { color: colors.ink, fontSize: 11, lineHeight: 18, flex: 1 },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 }, warning: { color: colors.muted, fontSize: 11, lineHeight: 18 }, rule: { height: 1, backgroundColor: colors.line, marginVertical: 4 }, preview: { borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 12, gap: 6 }, previewName: { color: colors.ink, fontSize: 17, fontWeight: '900' }, link: { color: colors.primary, fontSize: 11, fontWeight: '800' },
