@@ -301,6 +301,9 @@ export default function HomeScreen() {
             <SectionHeading eyebrow={copy.libraryEyebrow} title={audienceView === 'teacher' ? copy.libraryTeacherTitle : copy.libraryTitle} body={copy.libraryBody} />
             {Platform.OS === 'web' && (
               <View style={styles.practiceLinks}>
+                <a style={{ color: colors.primary, fontWeight: 600 }} href="/learn/library">
+                  {{ en: 'Browse all public resources', tr: 'Tüm herkese açık kaynaklar', es: 'Ver todos los recursos públicos' }[language]}
+                </a>
                 <a style={{ color: colors.primary, fontWeight: 600 }} href="/practice/english-a2-daily-routines.html">
                   {{ en: 'A2 English · Daily routines worksheet', tr: 'A2 İngilizce · Günlük rutinler çalışma kâğıdı', es: 'Inglés A2 · Ficha de rutinas diarias' }[language]}
                 </a>

@@ -1,3 +1,4 @@
 User-agent: *
 Allow: /
 Sitemap: https://app.masterclassio.com/sitemap.xml
+Sitemap: https://app.masterclassio.com/learn/sitemap.xml

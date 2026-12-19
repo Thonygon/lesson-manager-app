@@ -1,0 +1,44 @@
+// Test the exported function with synthetic public data, never a live account.
+const assert = require('node:assert/strict');
+const { GET } = require('../dist/server/_expo/functions/learn/[slug]+api.js');
+const run = slug => GET(new Request('https://app.masterclassio.com/learn/' + slug));
+Object.assign(process.env, {
+  SUPABASE_URL: 'https://example.invalid', SUPABASE_ANON_KEY: 'public',
+  SUPABASE_SECRET_KEY: 'server',
+});
+const seen = [];
+global.fetch = async input => {
+  const url = new URL(input.url || input);
+  seen.push(url);
+  const id = url.searchParams.get('id');
+  if (id === 'eq.2') return Response.json([]);
+  if (id === 'eq.3') return Response.json({}, {status:403});
+  const count = url.pathname.endsWith('/worksheets') && !id && url.searchParams.get('offset') === '0' ? 500 : 1;
+  return Response.json(Array.from({length:count},(_,i)=>({
+    id: Number(url.searchParams.get('offset')) + i + 1, title:'</script><script>alert(1)</script>', author_name:'hidden',
+  })));
+};
+async function test() {
+  for (const slug of ['other-1','worksheet-1x','exam-0','__proto__','plan-']) assert.equal((await run(slug)).status,404);
+  assert.equal(seen.length,0);
+  const xml = await (await run('sitemap.xml')).text();
+  assert.ok(xml.includes('worksheet-501</loc>'));
+  for(const kind of ['exam','program','plan','video','oral_presentation','worksheet']) {
+    assert.ok(xml.includes(kind+'-1</loc>'));
+    const res = await run(kind+'-1');
+    assert.equal(res.status,200);
+    assert.match(res.headers.get('cache-control'),/no-store/);
+    const html = await res.text();
+    assert.ok(!html.includes('<script>alert') && !html.includes('hidden'));
+    JSON.parse(html.split('application/ld+json">')[1].split('</script>')[0]);
+  }
+  assert.equal((await run('worksheet-2')).status,404);
+  assert.equal((await run('worksheet-3')).status,503);
+  for (const url of seen) {
+    assert.equal(url.searchParams.get('is_public'),'eq.true');
+    assert.equal(url.searchParams.get('status'),'neq.archived');
+    assert.doesNotMatch(url.searchParams.get('select'),/\*|email|author|student|answer|_json/);
+  }
+  console.log('All six categories, visibility filters, pagination, HTML escaping and failure handling passed.');
+}
+test().catch(error => { console.error(error); process.exitCode = 1; });
