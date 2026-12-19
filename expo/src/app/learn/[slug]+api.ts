@@ -17,9 +17,9 @@ const headers = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options'
 const missing = () => new Response('Page unavailable', { status: 404, headers });
 const link = (slug: string, label: string) => '<a href="/learn/' + slug + '">' + escapeHtml(label) + '</a>';
 
-function page(slug: string, title: string, intro: string, content: string, type = 'LearningResource', lang = 'en') {
+function page(slug: string, title: string, intro: string, content: string, type = 'LearningResource', lang = 'en', education: Record<string, string> = {}) {
   const url = origin + '/learn/' + slug;
-  const json = JSON.stringify({ '@context': 'https://schema.org', '@type': type, name: title, description: intro, url,
+  const json = JSON.stringify({ '@context': 'https://schema.org', '@type': type, name: title, description: intro, url, ...education,
     publisher: { '@type': 'Organization', name: 'Master Classio', url: 'https://masterclassio.com/' } }).replaceAll('<', '\\u003c');
   const heading = escapeHtml(title);
   const desc = escapeHtml(intro);
@@ -43,6 +43,8 @@ async function rows(kind: Kind, id?: string, offset = 0, idsOnly = false) {
   if (!key || !base) throw Error('Missing configuration');
   const [table,, extra] = kinds[kind];
   const fields = ['id','title','subject',kind === 'exam' ? 'level' : 'level_or_band'];
+  if (id && kind === 'program') fields.push('total_units','total_topics');
+  if (id && kind === 'exam') fields.push('exercise_types');
   if (id) fields.push('learner_stage', extra, ...(kind === 'program' ? [] : ['topic']));
   const client = createClient(base, key, { auth: { persistSession: false, autoRefreshToken: false } });
   const query = client.from(table).select(idsOnly ? 'id' : fields.join(','))
@@ -96,8 +98,8 @@ export async function GET(request: Request) {
     const title = 'İstanbul’da ' + lang + ' özel ders';
     return page(slug,title,intro,`<section><h2>Örnek etkinlik · ${topic}</h2><strong>${example}</strong><p>${task}</p>
       <a href="/practice/${file}.html">Ücretsiz çalışma kâğıdını aç (İngilizce yönergeler)</a></section>
-      <aside><h2>Ders hakkında bilgi alın</h2><p>Seviyenizi, hedefinizi, tercih ettiğiniz günleri ve çevrim içi ya da yüz yüze ders tercihinizi yazın. Yüz yüze ders için ilçenizi de belirtin. Uygun saatleri ve ders ücretini sorun.</p>
-      <a href="mailto:info@masterclassio.com?subject=${encodeURIComponent(title+' · Classio web')}">E-posta ile ${lang} dersi hakkında bilgi alın</a></aside><nav>${lessonLinks}</nav>`, 'WebPage','tr');
+      <aside><h2>Ders hakkında bilgi alın</h2><p>Seviyenizi, hedefinizi, tercih ettiğiniz günleri ve çevrim içi ya da yüz yüze ders tercihinizi yazın. İstanbul’un tüm ilçelerinden gelen evde ders taleplerini ulaşım ve ders programına göre değerlendiriyoruz. Yüz yüze ders için ilçenizi de belirtin. Uygun saatleri ve ders ücretini sorun.</p>
+      <a href="mailto:info@masterclassio.com?subject=${encodeURIComponent(title+' · Classio web')}&amp;body=${encodeURIComponent('Merhaba, dersler hakkında bilgi almak istiyorum.\r\nHedefim ve seviyem: \r\nUygun günlerim: \r\nSizi nasıl buldum (isteğe bağlı): ')}">E-posta ile ${lang} dersi hakkında bilgi alın</a></aside><nav>${lessonLinks}</nav>`, 'WebPage','tr');
   }
   try {
     if (slug === 'sitemap.xml') {
@@ -122,9 +124,25 @@ export async function GET(request: Request) {
     if (!row) return missing();
     const [,label,extra,tip] = kinds[kind];
     const title = clean(row.title) || clean(row.topic) || label;
-    const info = [label,clean(row.subject),clean(row.level || row.level_or_band),clean(row.learner_stage)].filter(Boolean).join(' · ');
-    const summary = [...new Set([clean(row.topic),clean(row[extra])])].filter(x=>x && x!==title).map(x=>'<p dir="auto">'+escapeHtml(x)+'</p>').join('');
-    return page(slug,title,info+' — '+title,`<section><h2>${label}</h2>${summary}<a href="/?resourceKind=${kind}&amp;resourceId=${id}">Open this resource in Classio</a></section><aside><h2>Practice idea</h2>${tip}</aside><nav>${link(kind,'Browse similar materials')}${link('ai-lesson-planner','Plan a lesson')}</nav>`);
+    const level = clean(row.level || row.level_or_band);
+    const subject = clean(row.subject);
+    const topic = clean(row.topic) || title;
+    const info = [level,subject,label,clean(row.learner_stage)].filter(Boolean).join(' · ');
+    const counts = kind === 'program' ? [['Units',row.total_units],['Topics',row.total_topics]]
+      .filter(([,n]) => typeof n === 'number' && n > 0).map(([name,n]) => name + ': ' + n).join(' · ') : '';
+    const exercises = Array.isArray(row.exercise_types) ? row.exercise_types.map(clean).filter(Boolean).slice(0,8).join(', ') : '';
+    const focus = '<bdi>' + escapeHtml(topic) + '</bdi>';
+    const activities = {
+      program: ['Choose a starting point', 'Write one question about '+focus+' that you want to answer. Find the unit that addresses it. After that unit, answer without looking and identify what to revisit.'],
+      plan: ['Exit ticket', 'Ask learners to explain '+focus+' in one sentence, give an example and write a question for the next lesson. Use the questions to plan your review.'],
+      worksheet: ['Try it in pairs', 'Before opening the worksheet, write two examples related to '+focus+'. After the first task, trade examples and explain how each one fits the task.'],
+      exam: ['Review after the exam', 'For each missed question on '+focus+', write the reason for your first choice and the clue you missed. Try a similar question the following day.'],
+      video: ['Watch with a purpose', 'What do you already know about '+focus+'? Pause halfway and predict what comes next. At the end, note one detail that confirmed or changed your prediction.'],
+      oral_presentation: ['Rehearsal prompt', 'Introduce '+focus+' in one sentence. Give a concrete example, explain why it matters and finish with a question for your audience.'],
+    };
+    const [activity,task] = activities[kind];
+    const summary = [...new Set([clean(row.topic),clean(row[extra]),counts,exercises])].filter(x=>x && x!==title).map(x=>'<p dir="auto">'+escapeHtml(x)+'</p>').join('');
+    return page(slug,title,info + " — " + topic,`<section><h2>${label} overview</h2>${summary}<a href="/?resourceKind=${kind}&amp;resourceId=${id}">Open this resource in Classio</a></section><aside><h2>${activity}</h2><p>${task}</p></aside><section><h2>Teaching tip</h2>${tip}</section><nav>${link(kind,'Browse similar materials')}${link('ai-lesson-planner','Plan a lesson')}</nav>`, 'LearningResource', 'en', { learningResourceType: label, ...(level ? { educationalLevel: level } : {}), about: topic });
   } catch {
     return new Response('Temporarily unavailable', { status: 503, headers: { ...headers,'Retry-After':'60' } });
   }

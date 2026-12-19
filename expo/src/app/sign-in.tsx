@@ -115,7 +115,7 @@ export default function SignInScreen() {
 
   return <ScrollView contentContainerStyle={[styles.page, { backgroundColor: 'transparent' }]} keyboardShouldPersistTaps="handled">
     <SafeAreaView style={styles.safe}>
-      <Head><title>{mode === 'forgot' ? t('auth.forgotPassword') : mode === 'sign-in' ? t('auth.signIn') : t('auth.createAccount')} | Classio</title></Head>
+      <Head><title>{mode === 'forgot' ? t('auth.forgotPassword') : mode === 'sign-in' ? t('auth.signIn') : t('auth.createAccount')} | Classio</title><link rel="canonical" href="https://app.masterclassio.com/sign-in" /></Head>
       <View style={styles.topbar}><Pressable onPress={() => router.push('/')}><Image source={require('../../assets/images/classio-logo.png')} resizeMode="contain" style={styles.logo} /></Pressable><View style={styles.topbarActions}><PreferenceSwitcher /><BackLink label={t('auth.explore')} onPress={() => router.push('/')} /></View></View>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.layout, compact && styles.layoutCompact]}>
         {!compact ? <View style={styles.story}>

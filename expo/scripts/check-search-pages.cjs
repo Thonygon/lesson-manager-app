@@ -26,3 +26,5 @@ for (const path of paths) {
 }
 assert.match(read('practice/lesson.css'), /@media print/);
 console.log('Verified homepage, sitemap, canonical URLs and printable resources.');
+
+assert.ok(readFileSync('dist/server/sign-in.html', 'utf8').includes('rel="canonical" href="https://app.masterclassio.com/sign-in"'));

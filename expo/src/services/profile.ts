@@ -50,12 +50,12 @@ export async function activateProfileWorkspaceMode(mode: 'teacher' | 'student') 
 }
 
 /** Persist the first-login choice before opening either workspace. */
-export async function chooseInitialWorkspaceRole(mode: 'teacher' | 'student', language: 'en' | 'es' | 'tr') {
+export async function chooseInitialWorkspaceRole(mode: 'teacher' | 'student', language: 'en' | 'es' | 'tr', discovery?: string) {
   const client = requireSupabase();
   const { data: session, error: sessionError } = await client.auth.getSession();
   if (sessionError || !session.session) throw sessionError ?? new Error('Your session has expired.');
   await acceptCurrentLegalDocuments(mode, language);
-  const response = await fetch(hostingApiUrl('/api/choose-role'), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.session.access_token}` }, body: JSON.stringify({ mode, language }) });
+  const response = await fetch(hostingApiUrl('/api/choose-role'), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.session.access_token}` }, body: JSON.stringify({ mode, language, discovery }) });
   const result = await response.json().catch(() => ({})) as { error?: string; code?: string };
   if (!response.ok) throw new Error(result.code === 'LEGAL_ACCEPTANCE_REQUIRED' ? 'legal.acceptRequired' : result.error || 'Your choice could not be saved.');
 }

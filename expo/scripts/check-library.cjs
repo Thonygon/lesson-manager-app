@@ -15,7 +15,7 @@ global.fetch = async input => {
   if (id === 'eq.3') return Response.json({}, {status:403});
   const count = url.pathname.endsWith('/worksheets') && !id && url.searchParams.get('offset') === '0' ? 500 : 1;
   return Response.json(Array.from({length:count},(_,i)=>({
-    id: Number(url.searchParams.get('offset')) + i + 1, title:'</script><script>alert(1)</script>', author_name:'hidden',
+    level_or_band: 'A2', topic: 'Travel & food', total_units: 4, id: Number(url.searchParams.get('offset')) + i + 1, title:'</script><script>alert(1)</script>', author_name:'hidden',
   })));
 };
 async function test() {
@@ -30,7 +30,11 @@ async function test() {
     assert.match(res.headers.get('cache-control'),/no-store/);
     const html = await res.text();
     assert.ok(!html.includes('<script>alert') && !html.includes('hidden'));
-    JSON.parse(html.split('application/ld+json">')[1].split('</script>')[0]);
+    assert.ok(html.includes('Travel &amp; food'));
+    if (kind === 'program') assert.ok(html.includes('Units: 4'));
+    const schema = JSON.parse(html.split('application/ld+json">')[1].split('</script>')[0]);
+    assert.equal(schema.educationalLevel, 'A2');
+    assert.equal(schema.about, 'Travel & food');
   }
   assert.equal((await run('worksheet-2')).status,404);
   assert.equal((await run('worksheet-3')).status,503);

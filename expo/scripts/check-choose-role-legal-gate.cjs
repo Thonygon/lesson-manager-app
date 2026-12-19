@@ -39,13 +39,16 @@ const route = compiled('src/app/api/choose-role+api.ts', {
   '@/lib/legal-acceptance': legal,
 });
 
-const request = (mode, language = 'en') => new Request('https://classio.test/api/choose-role', {
+const request = (mode, language = 'en', discovery) => new Request('https://classio.test/api/choose-role', {
   method: 'POST', headers: { Authorization: 'Bearer test-token', 'Content-Type': 'application/json' },
-  body: JSON.stringify({ mode, language }),
+  body: JSON.stringify({ mode, language, discovery }),
 });
 
 async function main() {
   const names = ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_SECRET_KEY'];
+  const log = console.info;
+  const activations = [];
+  console.info = (...args) => activations.push(args);
   const previous = Object.fromEntries(names.map((name) => [name, process.env[name]]));
   try {
     process.env.SUPABASE_URL = 'https://fixture.invalid';
@@ -66,9 +69,19 @@ async function main() {
     acceptances = [{ ...row(terms), sha256: '0'.repeat(64) }, row(teacherData)];
     assert.equal((await route.POST(request('teacher'))).status, 409);
     assert.equal(writes, 2, 'wrong document hash must not activate a profile');
+    assert.deepEqual(activations, [['classio_teacher_activation', 'unspecified']]);
+    acceptances = [row(terms), row(teacherData)];
+    for (const source of ['google', 'bing', 'untrusted-input']) {
+      assert.equal((await route.POST(request('teacher', 'en', source))).status, 200);
+    }
+    assert.deepEqual(activations.slice(1).map(item => item[1]), ['google', 'bing', 'unspecified']);
     process.stdout.write('Initial role legal gate passed.\n');
   } finally {
-    for (const name of names) previous[name] === undefined ? delete process.env[name] : process.env[name] = previous[name];
+    console.info = log;
+    for (const name of names) {
+      if (previous[name] === undefined) delete process.env[name];
+      else process.env[name] = previous[name];
+    }
   }
 }
 void main().catch((error) => { console.error(error); process.exitCode = 1; });

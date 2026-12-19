@@ -6,7 +6,7 @@ const json = (body: unknown, status = 200) => Response.json(body, { status, head
 export async function POST(request: Request) {
   const token = /^Bearer\s+(.+)$/i.exec(request.headers.get('authorization') || '')?.[1]?.trim();
   if (!token) return json({ error: 'Sign in to choose a workspace.' }, 401);
-  const input = await request.json().catch(() => null) as { mode?: string; language?: string } | null;
+  const input = await request.json().catch(() => null) as { mode?: string; language?: string; discovery?: unknown } | null;
   const mode = input?.mode, language = input?.language;
   if (mode !== 'teacher' && mode !== 'student') return json({ error: 'Choose teacher or student.' }, 400);
   if (!['en', 'es', 'tr'].includes(language || '')) return json({ error: 'Choose a supported language.' }, 400);
@@ -41,6 +41,13 @@ export async function POST(request: Request) {
       login_count: 1,
     }, { onConflict: 'user_id' });
     if (saveError) throw saveError;
+    // Count successful initial teacher activations without logging a user ID or free text.
+    if (mode === 'teacher') {
+      const source = input?.discovery;
+      const channel = typeof source === 'string' && ['google', 'bing', 'referral', 'other'].includes(source)
+        ? source : 'unspecified';
+      console.info('classio_teacher_activation', channel);
+    }
     return json({ ok: true });
   } catch (error) {
     console.error('Initial role selection failed', error);

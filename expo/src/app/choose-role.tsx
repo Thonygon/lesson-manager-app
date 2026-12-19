@@ -21,6 +21,12 @@ export default function ChooseRoleScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [termsChecked, setTermsChecked] = useState(false);
+  const [discovery, setDiscovery] = useState<string>();
+  const [sourceQuestion, referral, other] = {
+    en: ['How did you find Classio? (Optional)', 'Recommendation', 'Other'],
+    es: ['¿Cómo conociste Classio? (Opcional)', 'Recomendación', 'Otro'],
+    tr: ['Classio’yu nasıl buldunuz? (İsteğe bağlı)', 'Tavsiye', 'Diğer'],
+  }[language];
   const [teacherChecked, setTeacherChecked] = useState(false);
   // A directory sign-up already chose the learner journey. Keep legal consent
   // explicit, but do not ask the visitor to choose a role a second time.
@@ -41,7 +47,7 @@ export default function ChooseRoleScreen() {
     if (!termsChecked || (mode === 'teacher' && !teacherChecked)) { setError(t('legal.acceptRequired')); return; }
     setBusy(true); setError('');
     try {
-      await chooseInitialWorkspaceRole(mode, language);
+      await chooseInitialWorkspaceRole(mode, language, mode === 'teacher' ? discovery : undefined);
       await refreshProfile();
       const destination = mode === 'student' ? educationIntentDestination() : null;
       if (mode === 'teacher') clearEducationIntent();
@@ -91,6 +97,18 @@ export default function ChooseRoleScreen() {
         </View>
         <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: termsChecked }} onPress={() => setTermsChecked((value) => !value)} style={styles.legalCheck}><Text style={styles.legalCheckIcon}>{termsChecked ? '☑' : '□'}</Text><Text style={styles.legalCheckText}>{t('legal.acceptTerms')}</Text></Pressable>
         {selectedMode === 'teacher' ? <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: teacherChecked }} onPress={() => setTeacherChecked((value) => !value)} style={styles.legalCheck}><Text style={styles.legalCheckIcon}>{teacherChecked ? '☑' : '□'}</Text><Text style={styles.legalCheckText}>{t('legal.acceptTeacherData')}</Text></Pressable> : null}
+        {selectedMode === 'teacher' ? <View style={{ gap: 8 }}>
+          <Text style={styles.legalIntro}>{sourceQuestion}</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {Object.entries({ google: 'Google', bing: 'Bing', referral, other }).map(([key, label]) => (
+              <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected: discovery === key }}
+                disabled={busy} onPress={() => setDiscovery(discovery === key ? undefined : key)}
+                style={{ borderWidth: 1, borderColor: colors.primary, borderRadius: 12, padding: 10 }}>
+                <Text style={styles.legalLink}>{discovery === key ? '✓ ' : ''}{label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View> : null}
         <Button disabled={busy || !termsChecked || (selectedMode === 'teacher' && !teacherChecked)} onPress={() => void choose(selectedMode)}>{busy ? t('auth.wait') : t('legal.acceptContinue')}</Button>
       </Panel></View> : null}
       {busy ? <Text style={styles.busy}>{t('auth.wait')}</Text> : null}
