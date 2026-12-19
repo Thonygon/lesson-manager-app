@@ -34,6 +34,20 @@ async function test() {
   }
   const xml = await (await run('sitemap.xml')).text();
   assert.ok(xml.includes('worksheet-501</loc>'));
+  for (const subject of ['english', 'spanish']) {
+    const slug = 'private-'+subject+'-lessons-istanbul';
+    const html = await (await run(slug)).text();
+    const variants = [...html.matchAll(/hreflang="(.*?)" href="https:\/\/app.masterclassio.com\/learn\/(.*?)"/g)];
+    assert.equal(variants.length, 3);
+    for (const [, language, path] of variants) {
+      assert.ok(xml.includes('/learn/'+path+'</loc>'));
+      const page = await (await run(path)).text();
+      assert.ok(page.includes('<html lang="'+language+'">'));
+      assert.ok(page.includes('mailto:info@masterclassio.com?subject='));
+      assert.ok(page.includes('/practice/'+subject+'-'));
+      for (const [tag] of variants) assert.ok(page.includes(tag));
+    }
+  }
   for(const kind of ['exam','program','plan','video','oral_presentation','worksheet']) {
     assert.ok(xml.includes(kind+'-1</loc>'));
     const res = await run(kind+'-1');

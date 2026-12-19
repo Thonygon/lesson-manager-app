@@ -12,3 +12,14 @@ summary{cursor:pointer}
 li{margin:.4em 0}
 footer{margin-top:32px}
 @media print{body{font-size:11pt;background:white;padding:0}nav,footer,details,aside,.screen{display:none}section{break-inside:avoid}h1{font-size:22pt}}
+body{overflow-wrap:anywhere}
+.finder:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+.finder label,.finder output{grid-column:1/-1}
+.finder label{font-weight:650}
+.finder output{font-size:.92rem}
+.finder input,.finder button{font:inherit;padding:10px 14px;border:1px solid #67859a;border-radius:10px;min-width:0}
+.finder button{background:#076763;color:white;cursor:pointer}
+.finder~section ul{padding:0;list-style:none}
+.finder~section li+li{border-top:1px solid #dbe5eb}
+.finder~section a{display:block;padding:10px 0}
+@media print{.finder:not([hidden]){display:none}}

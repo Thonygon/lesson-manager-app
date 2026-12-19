@@ -21,7 +21,9 @@ for (const path of paths) {
   assert.match(html, /<h1>.+<\/h1>/);
   assert.match(html, /<details>.+<\/details>/);
   for (const [, link] of html.matchAll(/href="(\/[^"]+)"/g)) {
-    if (link !== '/') assert.ok(read(link.slice(1)).length);
+    if (link.startsWith('/learn/')) {
+      assert.ok(['/learn/private-english-lessons-istanbul', '/learn/private-spanish-lessons-istanbul'].includes(link));
+    } else if (link !== '/') assert.ok(read(link.slice(1)).length);
   }
 }
 assert.match(read('practice/lesson.css'), /@media print/);

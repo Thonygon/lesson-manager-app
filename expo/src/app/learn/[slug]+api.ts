@@ -18,11 +18,11 @@ const missing = () => new Response('Page unavailable', { status: 404, headers })
 const link = (slug: string, label: string) => '<a href="/learn/' + slug + '">' + escapeHtml(label) + '</a>';
 
 function page(slug: string, title: string, intro: string, content: string, type = 'LearningResource', lang = 'en', education: Record<string, string> = {}) {
-  const variants = guideRoutes.find(item => item.slug === slug)?.variants;
+  const variants = guideRoutes.find(item => item.slug === slug)?.variants ?? tutoring.find(item => item.slug === slug)?.variants;
   const alternates = variants ? Object.entries(variants).map(([code,path]) =>
     '<link rel="alternate" hreflang="'+code+'" href="'+origin+'/learn/'+path+'">').join('') : '';
   const url = origin + '/learn/' + slug;
-  const json = JSON.stringify({ '@context': 'https://schema.org', '@type': type, name: title, description: intro, url, ...education,
+  const json = JSON.stringify({ '@context': 'https://schema.org', '@type': type, name: title, description: intro, url, inLanguage: lang, ...education,
     publisher: { '@type': 'Organization', name: 'Master Classio', url: 'https://masterclassio.com/' } }).replaceAll('<', '\\u003c');
   const heading = escapeHtml(title);
   const desc = escapeHtml(intro);
@@ -64,7 +64,7 @@ async function directory(kind: Kind, idsOnly: boolean) {
     const batch = await rows(kind, undefined, offset, idsOnly);
     for (const row of batch) {
       const id = String(row.id);
-      if (validId.test(id)) entries.push({ subject: clean(row.subject).toLowerCase(), level: clean(row.level_or_band || row.level).toLowerCase(), slug: kind + '-' + id, label: [clean(row.title) || kinds[kind][1], clean(row.level_or_band || row.level)].filter(Boolean).join(' · ') });
+      if (validId.test(id)) entries.push({ subject: clean(row.subject).toLowerCase(), level: clean(row.level_or_band || row.level).toLowerCase(), slug: kind + '-' + id, label: [clean(row.title) || kinds[kind][1], clean(row.level_or_band || row.level),clean(row.subject).replace(/^./,c => c.toUpperCase())].filter(Boolean).join(' · ') });
     }
     if (batch.length < 500) return entries;
   }
@@ -102,7 +102,38 @@ const lessons = {
     'Kafede sipariş verme','Quisiera un café con leche, por favor. ¿Cuánto es?','Sütlü kahve yerine çay sipariş etmek için “un café con leche” ifadesini “un té” ile değiştirin. Ardından fiyatı sorun.', 'spanish-a1-cafe'],
 } as const;
 const guideLinks = Object.entries(guides).map(([slug,[name]]) => link(slug,name)).join(' · ');
-const lessonLinks = Object.entries(lessons).map(([slug,[name]]) => link(slug,'İstanbul’da ' + name + ' özel ders')).join(' · ');
+const tutoring = (Object.keys(lessons) as (keyof typeof lessons)[]).flatMap(tr => {
+  const [subject,intro,topic,example,task,file] = lessons[tr];
+  const english = tr === 'istanbul-ingilizce-ozel-ders';
+  const variants = {
+    tr, en: english ? 'private-english-lessons-istanbul' : 'private-spanish-lessons-istanbul',
+    es: english ? 'clases-de-ingles-estambul' : 'clases-de-espanol-estambul',
+  };
+  return [
+    { slug: tr, lang: 'tr', variants, example, file, title: 'İstanbul’da '+subject+' özel ders', intro, topic, task },
+    { slug: variants.en, lang: 'en', variants, example, file,
+      title: english ? 'Private English lessons in Istanbul' : 'Private Spanish lessons in Istanbul',
+      intro: english ? 'Choose a goal for everyday, school or business English. Start by explaining an idea in a meeting and responding to a colleague.' : 'Start speaking Spanish in everyday situations, from greeting a neighbour to ordering lunch or asking for directions.',
+      topic: english ? 'Make a suggestion in a meeting' : 'Order at a café',
+      task: english ? 'Suggest a different departure time and give a reason using “because”. How would you respond if your colleague proposed another time?' : 'Change “un café con leche” to “un té” to order tea instead. Ask the price and try ordering both drinks together.' },
+    { slug: variants.es, lang: 'es', variants, example, file,
+      title: english ? 'Clases particulares de inglés en Estambul' : 'Clases particulares de español en Estambul',
+      intro: english ? 'Elige un objetivo de inglés cotidiano, escolar o profesional. Para una reunión, practica cómo explicar una idea y responder a un compañero.' : 'Practica español en situaciones cotidianas. Empieza con saludos, pedidos en una cafetería o preguntas para llegar a un lugar.',
+      topic: english ? 'Haz una propuesta en una reunión' : 'Pide una bebida en una cafetería',
+      task: english ? 'Propón otra hora de salida y explica el motivo con “because”. ¿Cómo responderías si un compañero propusiera otra hora?' : 'Cambia «un café con leche» por «un té». Pregunta cuánto cuesta y después pide las dos bebidas juntas.' },
+  ] as const;
+});
+const enquiries = {
+  en: ['Sample activity','Open the free worksheet','Ask about lessons','Tell us your level, goals and preferred days. Choose online lessons or include your district for home visits. We consider requests across Istanbul based on travel time and availability. Ask about times and fees.','Email Classio','Hello, I would like to ask about lessons.','My goals and level','Preferred days','How I found Classio (optional)'],
+  es: ['Actividad de ejemplo','Abrir la ficha gratuita (instrucciones en inglés)','Consulta horarios y precios','Indica tu nivel, tus objetivos y los días que prefieres. Para clases a domicilio, incluye tu distrito. Evaluamos solicitudes en todo Estambul según el tiempo de desplazamiento y la disponibilidad. También puedes solicitar clases en línea.','Escribir a Classio','Hola, quisiera información sobre las clases.','Mis objetivos y nivel','Días disponibles','Cómo conocí Classio (opcional)'],
+  tr: ['Örnek etkinlik','Ücretsiz çalışma kâğıdını aç (İngilizce yönergeler)','Ders hakkında bilgi alın','Seviyenizi, hedefinizi, tercih ettiğiniz günleri ve çevrim içi ya da yüz yüze ders tercihinizi yazın. İstanbul’un tüm ilçelerinden gelen evde ders taleplerini ulaşım ve ders programına göre değerlendiriyoruz. Yüz yüze ders için ilçenizi de belirtin. Uygun saatleri ve ders ücretini sorun.','Classio’ya e-posta gönderin','Merhaba, dersler hakkında bilgi almak istiyorum.','Hedefim ve seviyem','Uygun günlerim','Sizi nasıl buldum (isteğe bağlı)'],
+};
+const lessonLinks = tutoring.map(item => link(item.slug,item.title)).join(' · ');
+const filterBox = `<div class="finder screen" hidden>
+  <label for="find">Filter these resources</label>
+  <input id="find" type="search" placeholder="Try A2 or a topic" autocomplete="off">
+  <button type="button">Clear</button><output for="find" aria-live="polite"></output>
+</div><script src="/practice/filter.js" defer></script>`;
 
 const guideRoutes = (Object.keys(guides) as (keyof typeof guides)[]).flatMap(en => {
   const variants = { en, es: translations.es[en][0], tr: translations.tr[en][0] };
@@ -141,18 +172,23 @@ export async function GET(request: Request) {
       <aside><a href="/?from=explorer&amp;tool=${tool}">${action}</a><p>${note}</p></aside>
       <nav>${related.map(item => link(item.slug,item.copy[0])).join('')}</nav>`, 'WebPage',lang);
   }
-  if (Object.hasOwn(lessons,slug)) {
-    const [lang,intro,topic,example,task,file] = lessons[slug as keyof typeof lessons];
-    const title = 'İstanbul’da ' + lang + ' özel ders';
-    return page(slug,title,intro,`<section><h2>Örnek etkinlik · ${topic}</h2><strong>${example}</strong><p>${task}</p>
-      <a href="/practice/${file}.html">Ücretsiz çalışma kâğıdını aç (İngilizce yönergeler)</a></section>
-      <aside><h2>Ders hakkında bilgi alın</h2><p>Seviyenizi, hedefinizi, tercih ettiğiniz günleri ve çevrim içi ya da yüz yüze ders tercihinizi yazın. İstanbul’un tüm ilçelerinden gelen evde ders taleplerini ulaşım ve ders programına göre değerlendiriyoruz. Yüz yüze ders için ilçenizi de belirtin. Uygun saatleri ve ders ücretini sorun.</p>
-      <a href="mailto:info@masterclassio.com?subject=${encodeURIComponent(title+' · Classio web')}&amp;body=${encodeURIComponent('Merhaba, dersler hakkında bilgi almak istiyorum.\r\nHedefim ve seviyem: \r\nUygun günlerim: \r\nSizi nasıl buldum (isteğe bağlı): ')}">E-posta ile ${lang} dersi hakkında bilgi alın</a></aside><nav>${lessonLinks}</nav>`, 'WebPage','tr');
+  const lesson = tutoring.find(item => item.slug === slug);
+  if (lesson) {
+    const { lang, variants, title, intro, topic, example, task, file } = lesson;
+    const [sample,worksheet,heading,details,action,greeting,...questions] = enquiries[lang];
+    const message = [greeting,...questions.map(text => text+': ')].join('\r\n');
+    const other = tutoring.find(item => item.lang === lang && item.slug !== slug);
+    return page(slug,title,intro,`<nav>${link(variants.en,'English')}${link(variants.es,'Español')}${link(variants.tr,'Türkçe')}</nav>
+      <section><h2>${sample} · ${topic}</h2><strong lang="${file.startsWith('english') ? 'en' : 'es'}">${example}</strong><p>${task}</p>
+      <a href="/practice/${file}.html">${worksheet}</a></section>
+      <aside><h2>${heading}</h2><p>${details}</p>
+      <a href="mailto:info@masterclassio.com?subject=${encodeURIComponent(title+' · Classio web')}&amp;body=${encodeURIComponent(message)}">${action} · info@masterclassio.com</a></aside>
+      <nav>${other ? link(other.slug,other.title) : ''}</nav>`, 'WebPage',lang);
   }
   try {
     if (slug === 'sitemap.xml') {
       const groups = await Promise.all(keys.map(kind => directory(kind,true)));
-      const paths = ['library',...Object.keys(guides),...Object.keys(lessons),...keys,...guideRoutes.filter(item => item.lang !== 'en').map(item => item.slug),...Object.keys(collections),...groups.flat().map(item => item.slug)];
+      const paths = ['library',...Object.keys(guides),...Object.keys(lessons),...keys,...guideRoutes.filter(item => item.lang !== 'en').map(item => item.slug),...Object.keys(collections),...tutoring.filter(item => item.lang !== 'tr').map(item => item.slug),...groups.flat().map(item => item.slug)];
       return new Response('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + paths.map(path => '<url><loc>'+origin+'/learn/'+path+'</loc></url>').join('') + '</urlset>',
         { headers: { ...headers, 'Content-Type': 'application/xml; charset=utf-8' } });
     }
@@ -166,13 +202,13 @@ export async function GET(request: Request) {
         return '<section><h2>'+kinds[kind][1]+' · '+items.length+'</h2><ul>'+
           items.map(item => '<li dir="auto">'+link(item.slug,item.label)+'</li>').join('')+'</ul></section>';
       }));
-      return page(slug,title,intro,groups.join('')+'<aside>'+collectionLinks+'</aside>','CollectionPage');
+      return page(slug,title,intro,filterBox+groups.join('')+'<aside>'+collectionLinks+'</aside>','CollectionPage');
     }
     if (Object.hasOwn(kinds,slug)) {
       const kind = slug as Kind;
       const items = await directory(kind,false);
       return page(slug,kinds[kind][1]+' library','Choose a public resource to preview it and open it in Classio.',
-        '<section><ul>'+items.map(item => '<li dir="auto">'+link(item.slug,item.label)+'</li>').join('')+'</ul></section>', 'CollectionPage');
+        filterBox+'<section><ul>'+items.map(item => '<li dir="auto">'+link(item.slug,item.label)+'</li>').join('')+'</ul></section>', 'CollectionPage');
     }
     const split = slug.indexOf('-');
     const kind = slug.slice(0,split) as Kind;
