@@ -35,6 +35,7 @@ export default function SignInScreen() {
   const { language, t } = useAppPreferences();
   const { configured, loading, user, profile, error: authError, signIn, signInWithMagicLink, signInWithGoogle, signInWithGoogleIdToken, signUp, sendPasswordReset } = useAuth();
   const { start: startHomeIntro, cancel: cancelHomeIntro } = useHomeIntro();
+  const [mode, setMode] = useState<'sign-in' | 'sign-up' | 'forgot'>('sign-in');
   const [source, setSource] = useState('');
   const [question,skip,referral,other] = {
     en:['How did you hear about Master Classio? (optional)','Prefer not to say','Teacher or friend','Other'],
@@ -44,7 +45,6 @@ export default function SignInScreen() {
   useEffect(() => {
     if (educationParams.mode === 'sign-up' && !educationParams.accountDeletion) setMode('sign-up');
   }, [educationParams.mode, educationParams.accountDeletion]);
-  const [mode, setMode] = useState<'sign-in' | 'sign-up' | 'forgot'>('sign-in');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState<string | null>(null); const [messageTone, setMessageTone] = useState<'success' | 'error'>('error'); const [messageContext, setMessageContext] = useState<'password' | 'magic' | 'google'>('password');
