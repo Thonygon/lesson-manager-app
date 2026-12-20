@@ -76,6 +76,33 @@ export async function requestNewOralAttempt(assignmentId: string): Promise<void>
   if (error) throw error;
 }
 
+export type OralAssignmentDocument = Pick<OralDocument, 'title' | 'student_instructions' | 'exercise_type' | 'max_duration_seconds' | 'stimulus' | 'picture'> & Partial<OralDocument>;
+
+export async function loadOralAssignmentDocument(snapshot: unknown, assignmentId: string, teacher: boolean): Promise<OralAssignmentDocument | null> {
+  if (teacher) {
+    const legacy = oralDocumentFromSnapshot(snapshot);
+    if (legacy) return legacy;
+    const { data, error } = await requireSupabase().rpc('classio_oral_assignment_teacher_document', { p_assignment_id: Number(assignmentId) });
+    if (error) throw error;
+    return oralDocumentFromSnapshot({ oral_data: data });
+  }
+
+  const raw = snapshot && typeof snapshot === 'object' ? (snapshot as Record<string, unknown>).oral_data : null;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const doc = raw as Partial<OralDocument>;
+  if (typeof doc.title !== 'string' || !doc.title.trim() || typeof doc.student_instructions !== 'string' || !doc.student_instructions.trim()
+    || typeof doc.exercise_type !== 'string' || !doc.exercise_type || !Number.isSafeInteger(doc.max_duration_seconds)
+    || doc.max_duration_seconds! < 30 || doc.max_duration_seconds! > 600) return null;
+  return {
+    title: doc.title,
+    student_instructions: doc.student_instructions,
+    exercise_type: doc.exercise_type,
+    max_duration_seconds: doc.max_duration_seconds!,
+    stimulus: doc.exercise_type !== 'picture_description' && typeof doc.stimulus === 'string' ? doc.stimulus : '',
+    picture: typeof doc.picture?.image_data_url === 'string' ? { image_data_url: doc.picture.image_data_url } : undefined,
+  };
+}
+
 export function oralDocumentFromSnapshot(snapshot: unknown): OralDocument | null {
   const row = snapshot && typeof snapshot === 'object' ? snapshot as Record<string, unknown> : {};
   const raw = row.oral_data;

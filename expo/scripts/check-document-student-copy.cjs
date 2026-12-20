@@ -90,6 +90,33 @@ assert.ok(!legacyStudent.includes('Answer key'));
 assert.ok(legacyTeacher.includes('Answer key'));
 assert.ok(legacyAnswers.includes('1. B'));
 assert.ok(!legacyAnswers.includes('Choose the word.'));
+const oralImage = 'data:image/png;base64,AAAA';
+for (const exerciseType of ['monologue', 'picture_description', 'read_aloud', 'role_play']) {
+  const pictureDescription = exerciseType === 'picture_description';
+  const oral = { oral_data: {
+    exercise_type: exerciseType,
+    student_instructions: 'Record your response.',
+    stimulus: 'Exercise source material.',
+    expected_response: 'Teacher model response.',
+    success_criteria: ['Teacher criteria.'],
+    rubric: [{ label: 'Teacher rubric item.', max_score: 4 }],
+    teacher_notes: 'Internal teacher notes.',
+    max_duration_seconds: 180,
+    ...(pictureDescription ? { picture: { image_data_url: oralImage } } : {}),
+  } };
+  const student = loaded.exports.resourceSections(oral, 'student');
+  const studentLines = student.flatMap((section) => section.lines);
+  assert.ok(studentLines.includes('Record your response.'));
+  assert.equal(studentLines.includes('Exercise source material.'), !pictureDescription);
+  assert.deepEqual(student.flatMap((section) => section.visuals || []), pictureDescription ? [oralImage] : []);
+  assert.ok(studentLines.every((line) => !line.includes('Teacher') && !line.includes('Internal')));
+  const teacher = loaded.exports.resourceSections(oral, 'teacher').flatMap((section) => section.lines);
+  assert.ok(teacher.includes('Exercise source material.'));
+  assert.ok(teacher.includes('Teacher model response.'));
+  assert.ok(teacher.includes('Teacher criteria.'));
+  assert.ok(teacher.includes('Teacher rubric item.: 4'));
+}
+
 const vocabularyExam = { exam_data: { sections: [{
   type: 'vocabulary',
   title: 'Vocabulary',

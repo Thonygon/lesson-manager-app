@@ -275,6 +275,13 @@
     ],
     "cross_surface_rpc": [
       {
+        "call": "expo/src/services/oral-presentations.ts|'classio_oral_assignment_teacher_document'",
+        "count": 1,
+        "purpose": "Read preserved grading material for the teacher who assigned the oral task",
+        "destination": "Supabase Postgres RPC",
+        "review_status": "Source reviewed"
+      },
+      {
         "call": "expo/src/app/(app)/students.tsx|'record_application_diagnostic'",
         "count": 1,
         "destination": "Supabase Data API RPC",
