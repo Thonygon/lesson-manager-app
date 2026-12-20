@@ -23,6 +23,56 @@ function passageGuidance(selected: string[], group: string) {
   return lines.join('\n');
 }
 
+const stringField = { type: 'string' } as const;
+const stringList = { type: 'array', items: stringField } as const;
+
+function examQuestionSchema(type: string) {
+  if (type === 'matching') return { type: 'object', properties: { left: stringField, right: stringField }, required: ['left', 'right'] };
+  if (type === 'multiple_choice') return {
+    type: 'object', properties: { stem: stringField, options: { ...stringList, minItems: 4, maxItems: 4 } }, required: ['stem', 'options'],
+  };
+  if (type === 'vocabulary') return { type: 'object', properties: { word: stringField, task: stringField, options: stringList, accepted_answers: stringList }, required: ['word', 'task'] };
+  if (type === 'sentence_transformation') return { type: 'object', properties: { original: stringField, prompt: stringField, accepted_answers: stringList }, required: ['original', 'prompt'] };
+  return { type: 'object', properties: { stem: stringField, accepted_answers: stringList }, required: ['stem'] };
+}
+
+export function buildExamResponseSchema(exerciseTypes: string[], length: string) {
+  const { questionsMin, questionsMax } = examLengthRule(length);
+  const counts = { minItems: questionsMin, maxItems: questionsMax };
+  const sectionSchemas = exerciseTypes.map((type) => ({
+    type: 'object',
+    properties: {
+      type: { ...stringField, enum: [type] },
+      title: stringField,
+      instructions: stringField,
+      source_text: stringField,
+      text_kind: { ...stringField, enum: ['passage', 'article', 'essay', 'email', 'letter', 'message', 'dialogue'] },
+      questions: { type: 'array', items: examQuestionSchema(type), ...counts },
+      answers: { ...stringList, ...counts },
+      ...(type === 'table_interpretation' ? {
+        table_data: {
+          type: 'object',
+          properties: { title: stringField, caption: stringField, columns: stringList, rows: { type: 'array', items: stringList } },
+          required: ['columns', 'rows'],
+        },
+      } : {}),
+    },
+    required: ['type', 'title', 'instructions', 'questions', 'answers',
+      ...(type === 'reading_comprehension' ? ['source_text'] : []),
+      ...(type === 'table_interpretation' ? ['table_data'] : []),
+    ],
+  }));
+  return {
+    type: 'object',
+    properties: {
+      title: stringField,
+      instructions: stringField,
+      sections: { type: 'array', prefixItems: sectionSchemas, minItems: exerciseTypes.length, maxItems: exerciseTypes.length },
+    },
+    required: ['title', 'instructions', 'sections'],
+  };
+}
+
 export function buildExamUserPrompt(input: ExamPromptInput) {
   const group = subjectGroup(input.subject);
   const spec = examLengthRule(input.examLength);

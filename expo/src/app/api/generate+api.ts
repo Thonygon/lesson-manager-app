@@ -1,6 +1,6 @@
 import { buildLessonPlanUserPrompt } from '../../server/lesson-plan-prompt';
 import { buildWorksheetUserPrompt } from '../../server/worksheet-prompt';
-import { buildExamUserPrompt } from '../../server/exam-prompt';
+import { buildExamResponseSchema, buildExamUserPrompt } from '../../server/exam-prompt';
 import { generalPlanTemplate } from '../../server/general-plan-template';
 import { subjectPlanTemplate } from '../../server/subject-plan-template';
 import { lessonPlanQualityIssues } from '../../server/lesson-plan-quality';
@@ -274,6 +274,7 @@ export async function POST(request: Request) {
     const exerciseTypes = Array.isArray(body.exerciseTypes) ? body.exerciseTypes.slice(0, 12).map((value) => text(value, 60)).filter(Boolean) : [];
     const length = text(body.examLength, 20).toLowerCase(); const lengthRule = examLengthRule(length); const examSpec = { sections: lengthRule.sections, range: `${lengthRule.questionsMin}-${lengthRule.questionsMax}` };
     const selectedExamTypes = exerciseTypes;
+    const examResponseSchema = kind === 'exam' ? buildExamResponseSchema(selectedExamTypes, length) : undefined;
     const programStructure = clampProgramStructure(subject, stage, body.requestedUnits, body.requestedLessons);
     if (kind === 'program' && body.programPhase !== 'skeleton' && body.programPhase !== 'unit') return json({ error: 'Choose a valid program generation phase.' }, 400);
     const programUnits = kind === 'program' && body.programPhase === 'unit' && body.programSkeleton ? rows(body.programSkeleton.units) : [];
@@ -365,7 +366,7 @@ export async function POST(request: Request) {
     let repair = '';
     for (const provider of providers) {
       for (let attempt = 0; attempt < 2; attempt += 1) {
-        if (attempt > 0 && !retrySameGenerationProvider(providers.length)) break;
+        if (attempt > 0 && !retrySameGenerationProvider(providers.length, provider.provider, kind === 'exam' ? repair : '')) break;
         if (providerCalls >= 2) break;
         phase = 'usage_reservation';
         const attemptNo = providerCalls + 1;
@@ -402,9 +403,9 @@ export async function POST(request: Request) {
           const effectiveUserPrompt = repair ? `${providerUserPrompt}\n\nThe previous response was ${repair}. Return a complete, valid JSON document matching every required field and answer.` : providerUserPrompt;
           // Fingerprint the constructed attempt, including repair instructions, but
           // never write the prompt or learner context into economic telemetry.
-          const promptBytes = new TextEncoder().encode(JSON.stringify({ system: systemPrompt, user: effectiveUserPrompt, schema }));
+          const promptBytes = new TextEncoder().encode(JSON.stringify({ system: systemPrompt, user: effectiveUserPrompt, schema: provider.provider === 'gemini' && examResponseSchema ? examResponseSchema : schema }));
           promptSha256 = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', promptBytes))).map((byte) => byte.toString(16).padStart(2, '0')).join('');
-          const response = await requestAiProvider(provider, systemPrompt, effectiveUserPrompt, fetch, body.studentNameForRedaction ? [text(body.studentNameForRedaction, 120)] : []);
+          const response = await requestAiProvider(provider, systemPrompt, effectiveUserPrompt, fetch, body.studentNameForRedaction ? [text(body.studentNameForRedaction, 120)] : [], examResponseSchema);
           content = response.content;
           model = response.model;
           providerUsage = response.usage;
@@ -414,6 +415,7 @@ export async function POST(request: Request) {
           console.error('AI provider request failed', provider.provider, error instanceof Error ? error.message : 'unknown error');
           const status = /HTTP (\d{3})/.exec(error instanceof Error ? error.message : '');
           attemptResults.push({ attemptId: economicAttemptId, result: { status: 'failed', httpStatus: status ? Number(status[1]) : undefined, errorKind: status ? 'provider_http' : 'transport_error' } });
+          repair = '';
           failureCode = 'provider_unavailable';
           if (status?.[1] === '402') failure = 'The AI provider has no available credit. Try again later.';
           else if (error instanceof Error && /timed out/i.test(error.message)) failure = 'The AI provider took too long to respond. Try again.';

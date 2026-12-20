@@ -24,13 +24,13 @@ export function generationProviderOrder(providers: AiProviderConfig[], kind: str
   return [...providers].sort((a, b) => Number(b.provider === 'gemini') - Number(a.provider === 'gemini'));
 }
 
-/** Save the second attempt for a different provider when one is configured. */
-export function retrySameGenerationProvider(providerCount: number): boolean {
-  return providerCount === 1;
+/** Retry a structured exam response with validation feedback. Transport failures can fail over. */
+export function retrySameGenerationProvider(providerCount: number, provider?: AiProvider, examRepair = ''): boolean {
+  return providerCount === 1 || (provider === 'gemini' && Boolean(examRepair));
 }
 
 export async function requestAiProvider(
-  provider: AiProviderConfig, systemPrompt: string, userPrompt: string, fetcher: typeof fetch = fetch, knownStudentNames: readonly string[] = [],
+  provider: AiProviderConfig, systemPrompt: string, userPrompt: string, fetcher: typeof fetch = fetch, knownStudentNames: readonly string[] = [], responseJsonSchema?: Record<string, unknown>,
 ): Promise<{ content: string; model: string; usage: ProviderUsage; providerRequestId: string; httpStatus: number }> {
   const commonHeaders = { 'Content-Type': 'application/json' };
   const providerPrompt = redactDirectIdentifiers(userPrompt, knownStudentNames);
@@ -38,7 +38,7 @@ export async function requestAiProvider(
   const response = provider.provider === 'gemini'
     ? await fetchBoundedAiJson(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(provider.model)}:generateContent`, {
       method: 'POST', headers: { ...commonHeaders, 'x-goog-api-key': provider.key },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: systemPrompt }] }, contents: [{ role: 'user', parts: [{ text: providerPrompt }] }], generationConfig: { temperature: 0.35, responseMimeType: 'application/json', maxOutputTokens: 16384 } }),
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: systemPrompt }] }, contents: [{ role: 'user', parts: [{ text: providerPrompt }] }], generationConfig: { temperature: 0.35, responseMimeType: 'application/json', maxOutputTokens: 16384, ...(responseJsonSchema ? { responseJsonSchema } : {}) } }),
     }, { timeoutMs, maxResponseBytes: 512 * 1024 }, fetcher)
     : await fetchBoundedAiJson(provider.provider === 'openrouter' ? 'https://openrouter.ai/api/v1/chat/completions' : 'https://api.openai.com/v1/chat/completions', {
       method: 'POST', headers: { ...commonHeaders, Authorization: `Bearer ${provider.key}`, ...(provider.provider === 'openrouter' ? { 'HTTP-Referer': 'https://app.masterclassio.com', 'X-Title': 'Classio' } : {}) },
@@ -50,7 +50,7 @@ export async function requestAiProvider(
   const firstCandidate = candidates[0] && typeof candidates[0] === 'object' ? candidates[0] as Record<string, unknown> : {};
   const content = firstCandidate.content && typeof firstCandidate.content === 'object' ? firstCandidate.content as Record<string, unknown> : {};
   const parts = Array.isArray(content.parts) ? content.parts : [];
-  const geminiText = parts.map((part) => part && typeof part === 'object' ? String((part as Record<string, unknown>).text || '') : '').join('');
+  const geminiText = parts.map((part) => part && typeof part === 'object' ? String((part as Record<string, unknown>).thought === true ? '' : (part as Record<string, unknown>).text || '') : '').join('');
   const choices = Array.isArray(result.choices) ? result.choices : [];
   const firstChoice = choices[0] && typeof choices[0] === 'object' ? choices[0] as Record<string, unknown> : {};
   const message = firstChoice.message && typeof firstChoice.message === 'object' ? firstChoice.message as Record<string, unknown> : {};
