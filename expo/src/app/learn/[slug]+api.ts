@@ -43,7 +43,7 @@ ${alternates}<link rel="canonical" href="${url}"><link rel="stylesheet" href="/p
 <script type="application/ld+json">${json}</script></head>
 <body><nav><a href="/">Master Classio</a>${link('library',lang === 'tr' ? 'Kaynaklar' : lang === 'es' ? 'Biblioteca' : 'Teaching library')}</nav>
 <main><header><h1 dir="auto">${heading}</h1><p dir="auto">${escapeHtml(header)}</p><div class="share screen" data-share="${share}" data-done="${done}" data-copy="${copy}"></div></header>${content}</main>
-<footer><a href="https://masterclassio.com/education/">Classio Education</a><a href="/">Classio</a></footer></body></html>`,
+<footer><a href="https://masterclassio.com/education/">Classio Education</a><a href="/">Master Classio</a></footer></body></html>`,
     { headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' } });
 }
 
@@ -220,7 +220,7 @@ export async function GET(request: Request) {
       return new Response('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + paths.map(path => '<url><loc>'+origin+'/learn/'+path+'</loc></url>').join('') + '</urlset>',
         { headers: { ...headers, 'Content-Type': 'application/xml; charset=utf-8' } });
     }
-    if (slug === 'library') return page(slug,'Classio teaching library','Browse public resources by type or try a sample activity.',
+    if (slug === 'library') return page(slug,'Teaching library','Browse public resources by type or try a sample activity.',
       '<section><h2>Choose a language and level</h2>'+workshopLinks()+'</section><section><h2>By subject and CEFR level</h2>'+collectionLinks+'</section><section><h2>Public materials</h2><nav>'+keys.map(kind => link(kind,kinds[kind][1])).join('')+'</nav></section><section><h2>Teacher tools</h2>'+guideLinks+'<p>'+link(translations.es['ai-lesson-planner'][0],'Herramientas en español')+' · '+link(translations.tr['ai-lesson-planner'][0],'Türkçe araçlar')+'</p></section><aside>'+lessonLinks+'</aside>', 'CollectionPage');
     if (Object.hasOwn(collections,slug) || Object.hasOwn(workshops,slug)) {
       const [subject,level] = slug.split('-');
@@ -245,7 +245,7 @@ export async function GET(request: Request) {
     if (Object.hasOwn(kinds,slug)) {
       const kind = slug as Kind;
       const items = await directory(kind,false);
-      return page(slug,kinds[kind][1]+' library','Choose a public resource to preview it and open it in Classio.',
+      return page(slug,kinds[kind][1]+' library','Choose a public resource to preview it and open it in Master Classio.',
         filterBox+'<section><ul>'+items.map(item => '<li dir="auto">'+link(item.slug,item.label)+'</li>').join('')+'</ul></section>', 'CollectionPage');
     }
     const split = slug.indexOf('-');
@@ -288,7 +288,7 @@ export async function GET(request: Request) {
     const lesson = tutoring.find(item => item.lang === 'en' && item.slug === 'private-'+subject.toLowerCase()+'-lessons-istanbul');
     const support = '<section><h2>Practise with a teacher</h2><nav><a href="https://masterclassio.com/education/">Find a teacher</a>'+
       (lesson ? link(lesson.slug,lesson.title) : '')+'</nav></section>';
-    return page(slug,title,intro,`<section>${summary ? '<h2>'+label+' overview</h2>'+summary : ''}<a href="/?resourceKind=${kind}&amp;resourceId=${id}">Open this resource in Classio</a></section><aside><h2>${activity}</h2><p>${task}</p></aside><section><h2>Teaching tip</h2>${tip}</section><nav>${combined}${related}${link(kind,'Browse similar materials')}${tool}</nav>${support}`, 'LearningResource', 'en', { learningResourceType: label, ...(subject ? { teaches: subject.replace(/^./,c => c.toUpperCase()) } : {}), ...(level ? { educationalLevel: level } : {}), about: topic }, info);
+    return page(slug,title,intro,`<section>${summary ? '<h2>'+label+' overview</h2>'+summary : ''}<a href="/?resourceKind=${kind}&amp;resourceId=${id}">Open this resource in Master Classio</a></section><aside><h2>${activity}</h2><p>${task}</p></aside><section><h2>Teaching tip</h2>${tip}</section><nav>${combined}${related}${link(kind,'Browse similar materials')}${tool}</nav>${support}`, 'LearningResource', 'en', { learningResourceType: label, ...(subject ? { teaches: subject.replace(/^./,c => c.toUpperCase()) } : {}), ...(level ? { educationalLevel: level } : {}), about: topic }, info);
   } catch {
     return new Response('Temporarily unavailable', { status: 503, headers: { ...headers,'Retry-After':'60' } });
   }

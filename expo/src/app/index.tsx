@@ -245,6 +245,15 @@ export default function HomeScreen() {
         <title>{copy.metaTitle}</title>
         <meta name="description" content={copy.metaDescription} />
         <link rel="canonical" href="https://app.masterclassio.com/" />
+        <meta property="og:site_name" content="Master Classio" />
+        <meta property="og:image" content="https://app.masterclassio.com/logo_classio_light.png" />
+        <meta property="og:image:alt" content="Master Classio" />
+        <script type="application/ld+json">{JSON.stringify({
+          '@context': 'https://schema.org', '@type': 'WebSite',
+          name: 'Master Classio', alternateName: 'Classio', url: 'https://app.masterclassio.com/',
+          inLanguage: ['en', 'es', 'tr'],
+          publisher: { '@type': 'Organization', name: 'Master Classio', url: 'https://masterclassio.com/' },
+        })}</script>
         <meta property="og:type" content="website" />
         <meta property="og:url" content="https://app.masterclassio.com/" />
         <meta property="og:title" content={copy.metaTitle} />
@@ -255,10 +264,10 @@ export default function HomeScreen() {
         <SafeAreaView style={styles.shell}>
           <View style={[styles.header, compact && styles.headerCompact, phone && styles.headerPhone]}>
             {phone ? <>
-              <View style={styles.headerPhoneTop}><Image accessibilityLabel="Classio" resizeMode="contain" source={require('../../assets/images/classio-logo.png')} style={styles.logoPhone} /><Pressable onPress={() => router.push('/sign-in')} style={styles.signInButton}><Text style={styles.signInText}>{t('auth.signIn')}</Text></Pressable></View>
+              <View style={styles.headerPhoneTop}><Image accessibilityLabel="Master Classio" resizeMode="contain" source={require('../../assets/images/classio-logo.png')} style={styles.logoPhone} /><Pressable onPress={() => router.push('/sign-in')} style={styles.signInButton}><Text style={styles.signInText}>{t('auth.signIn')}</Text></Pressable></View>
               <PreferenceSwitcher compact />
             </> : <>
-              <Image accessibilityLabel="Classio" resizeMode="contain" source={require('../../assets/images/classio-logo.png')} style={styles.logo} />
+              <Image accessibilityLabel="Master Classio" resizeMode="contain" source={require('../../assets/images/classio-logo.png')} style={styles.logo} />
               <View style={[styles.headerActions, compact && styles.headerActionsCompact]}>
                 <PreferenceSwitcher />
                 {!compact ? <Pressable onPress={() => pageRef.current?.scrollTo({ y: resourcesY.current, animated: true })}><Text style={styles.headerLink}>{t('public.exploreResources')}</Text></Pressable> : null}
