@@ -32,6 +32,14 @@ const repaired = loaded.exports.repairExamAnswerKey({ sections: [{ type: 'multip
 assert.deepEqual(repaired.answer_key.sections[0].answers, ['Blue', 'Red']);
 assert.deepEqual(repaired.answer_key.sections[1].answers, ['two', 'one']);
 const withBlanks = loaded.exports.repairExamAnswerKey({ sections: [{ type: 'multiple_choice', title: 'Recovered', questions: [{ stem: 'A?', answer: 'A' }, { stem: 'B?', answer: 'B' }], answers: ['', 'B'] }, { type: 'matching', title: 'Pairs', questions: [{ left: 'uno', right: 'one' }, { left: 'dos', right: 'two' }], answers: [{ marker: '2' }, '1'] }] });
-assert.deepEqual(withBlanks.answer_key.sections[0].answers, ['B', 'B']);
+assert.deepEqual(withBlanks.answer_key.sections[0].answers, ['A', 'B']);
 assert.deepEqual(withBlanks.answer_key.sections[1].answers, ['two', 'one']);
+const positional = loaded.exports.repairExamAnswerKey({ sections: [
+  { type: 'true_false', questions: ['First', 'Second'], answers: [true, { answer: false }] },
+  { type: 'problem_solving', questions: [{ prompt: 'First' }, { prompt: 'Second', correct_answer: 0 }, { prompt: 'Third' }], answers: [7.5, null, 42] },
+  { type: 'short_answer', questions: ['First', 'Second'], answers: [null, 'Second answer'] },
+] });
+assert.deepEqual(positional.sections.map((section) => section.answers), [
+  ['true', 'false'], ['7.5', '0', '42'], ['', 'Second answer'],
+]);
 process.stdout.write('Python/Expo answer-key parity fixtures passed.\n');

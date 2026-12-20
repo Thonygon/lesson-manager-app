@@ -22,9 +22,9 @@ assert.deepEqual(configuredAiProviders({ GEMINI_API_KEY: 'gem-key' }).map((item)
 assert.equal(configuredAiProviders({ OPENROUTER_API_KEY: 'or-key', OPENROUTER_MODEL: 'openrouter/free' })[0].model, 'google/gemma-4-31b-it:free');
 assert.deepEqual(generationProviderOrder(providers, 'exam').map((item) => item.provider), ['gemini', 'openrouter', 'openai']);
 assert.deepEqual(generationProviderOrder(providers, 'worksheet').map((item) => item.provider), ['openrouter', 'gemini', 'openai']);
-assert.equal(retrySameGenerationProvider('exam', 2, 'section 1 needs 5-7 questions'), true);
-assert.equal(retrySameGenerationProvider('exam', 2, ''), false);
-assert.equal(retrySameGenerationProvider('worksheet', 2, 'incomplete'), false);
+assert.equal(retrySameGenerationProvider(1), true);
+assert.equal(retrySameGenerationProvider(2), false);
+assert.equal(retrySameGenerationProvider(3), false);
 const calls = [];
 const fakeFetch = async (url, options) => {
   calls.push({ url, options });

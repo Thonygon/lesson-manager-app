@@ -362,10 +362,10 @@ export async function POST(request: Request) {
       catch (error) { console.error('AI economic operation start failed', error); return json({ error: 'AI usage could not be recorded.', code: 'usage_unavailable' }, 503); }
     }
     phase = 'provider_generation';
+    let repair = '';
     for (const provider of providers) {
-      let repair = '';
       for (let attempt = 0; attempt < 2; attempt += 1) {
-        if (attempt > 0 && !retrySameGenerationProvider(kind, providers.length, repair)) break;
+        if (attempt > 0 && !retrySameGenerationProvider(providers.length)) break;
         if (providerCalls >= 2) break;
         phase = 'usage_reservation';
         const attemptNo = providerCalls + 1;

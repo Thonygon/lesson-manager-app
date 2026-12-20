@@ -93,7 +93,7 @@ Design principles:
 - Prefer high-quality task design over decorative variety.
 - Each section must have a clear title (e.g. "Part 1: Multiple Choice").
 - Keep content factually accurate and pedagogically sound.
-- Each section includes both questions AND answers.
+- Include a complete questions array and an answers array of the same length in every section. Answers are nonempty JSON strings in question order, including true/false labels and numerical values.
 ${selected.includes('vocabulary') ? '- For vocabulary, put the actual prompts in questions, as complete question strings or objects with a nonempty word and task. Keep the corresponding answer at the same index in answers.' : ''}
 - If the subject is custom or interdisciplinary, adapt intelligently to the topic rather than forcing a narrow template.
 - In short_answer sections, every question must be self-contained; never refer to an unseen text or "the passage above". Assess application, explanation, comparison, reasoning, or a subject-specific skill. If source_text is supplied, show it and ask for synthesis or application beyond basic reading recall. Use reading_comprehension for passage-detail questions.

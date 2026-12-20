@@ -24,9 +24,9 @@ export function generationProviderOrder(providers: AiProviderConfig[], kind: str
   return [...providers].sort((a, b) => Number(b.provider === 'gemini') - Number(a.provider === 'gemini'));
 }
 
-/** A malformed exam deserves one targeted repair before another provider is tried. */
-export function retrySameGenerationProvider(kind: string, providerCount: number, repair: string): boolean {
-  return providerCount === 1 || (kind === 'exam' && Boolean(repair));
+/** Save the second attempt for a different provider when one is configured. */
+export function retrySameGenerationProvider(providerCount: number): boolean {
+  return providerCount === 1;
 }
 
 export async function requestAiProvider(

@@ -57,7 +57,11 @@ export function normalizeWorksheetAnswerKey(document: RecordValue): RecordValue 
 }
 
 function answerValue(value: unknown): unknown {
-  return typeof value === 'string' ? cleanItem(value) : value;
+  if (typeof value === 'string') return cleanItem(value);
+  if (typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value))) return String(value);
+  const item = asRecord(value);
+  if (!Object.keys(item).length) return '';
+  return 'answer' in item ? answerValue(item.answer) : item;
 }
 
 function canonicalMatchingAnswer(value: unknown, choices: string[]): unknown {
@@ -74,19 +78,13 @@ export function repairExamAnswerKey(document: RecordValue): RecordValue {
   const repaired = sections.map((section, index) => {
     const questions = asList(section.questions).map(asRecord);
     const supplied = asList(existing[index]?.answers).length ? asList(existing[index]?.answers) : asList(section.answers);
-    const answers = supplied.flatMap((value) => {
-      if (typeof value === 'string') { const cleaned = cleanItem(value); return cleaned ? [cleaned] : []; }
-      return value && typeof value === 'object' && !Array.isArray(value) ? [answerValue(value)] : [];
+    const matching = section.type === 'matching';
+    const choices = matching ? questions.map((question) => cleanText(question.right)) : [];
+    const answers = questions.map((question, questionIndex) => {
+      const answer = answerValue(supplied[questionIndex]) || answerValue(question.answer ?? question.correct_answer ?? question.correct);
+      return matching ? (answer ? canonicalMatchingAnswer(answer, choices) : choices[questionIndex]) : answer;
     });
-    if (String(section.type || '') === 'multiple_choice' && answers.length < questions.length) {
-      for (let questionIndex = answers.length; questionIndex < questions.length; questionIndex += 1) {
-        const question = questions[questionIndex];
-        answers.push(answerValue(question.answer || question.correct_answer || question.correct || ''));
-      }
-    }
-    const choices = questions.map((question) => cleanText(question.right));
-    const canonical = String(section.type || '') === 'matching' ? answers.map((answer) => canonicalMatchingAnswer(answer, choices)) : answers;
-    return { title: cleanText(existing[index]?.title || section.title), answers: canonical };
+    return { title: cleanText(existing[index]?.title || section.title), answers };
   });
   return { ...document, sections: sections.map((section, index) => ({ ...section, answers: repaired[index].answers })), answer_key: { ...asRecord(document.answer_key), sections: repaired } };
 }
