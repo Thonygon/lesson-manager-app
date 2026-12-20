@@ -113,9 +113,24 @@ export default function SignInScreen() {
 
   if (!loading && user && !submitting) return <Redirect href={(accountDeletion ? '/account-deletion' : requiresRoleSelection(profile) ? '/choose-role' : afterSignIn()) as Href} />;
 
+  const [description, library, teachers] = {
+    en: ['Sign in to Classio to manage lessons, assignments and teaching materials. Browse public resources or find a teacher without signing in.', 'Browse resources', 'Find a teacher'],
+    es: ['Inicia sesión en Classio para gestionar clases, tareas y materiales. Explora recursos públicos o busca un docente sin iniciar sesión.', 'Explorar recursos', 'Buscar docente'],
+    tr: ['Dersleri, ödevleri ve materyalleri yönetmek için Classio’ya giriş yapın. Giriş yapmadan kaynaklara göz atın veya öğretmen bulun.', 'Kaynaklara göz at', 'Öğretmen bul'],
+  }[language];
+  const pageTitle = 'Classio | ' + (mode === 'forgot' ? t('auth.forgotPassword') : mode === 'sign-in' ? t('auth.signIn') : t('auth.createAccount'));
+  const canonical = 'https://app.masterclassio.com/sign-in';
   return <ScrollView contentContainerStyle={[styles.page, { backgroundColor: 'transparent' }]} keyboardShouldPersistTaps="handled">
     <SafeAreaView style={styles.safe}>
-      <Head><title>{mode === 'forgot' ? t('auth.forgotPassword') : mode === 'sign-in' ? t('auth.signIn') : t('auth.createAccount')} | Classio</title><link rel="canonical" href="https://app.masterclassio.com/sign-in" /></Head>
+      <Head>
+        <title>{pageTitle}</title>
+        <meta name="description" content={description} />
+        <link rel="canonical" href={canonical} />
+        <meta property="og:url" content={canonical} />
+        <meta property="og:title" content={pageTitle} />
+        <meta property="og:description" content={description} />
+        <meta property="og:image" content="https://app.masterclassio.com/logo_classio_light.png" />
+      </Head>
       <View style={styles.topbar}><Pressable onPress={() => router.push('/')}><Image source={require('../../assets/images/classio-logo.png')} resizeMode="contain" style={styles.logo} /></Pressable><View style={styles.topbarActions}><PreferenceSwitcher /><BackLink label={t('auth.explore')} onPress={() => router.push('/')} /></View></View>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.layout, compact && styles.layoutCompact]}>
         {!compact ? <View style={styles.story}>
@@ -140,6 +155,12 @@ export default function SignInScreen() {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12 }}><Pressable accessibilityRole="link" onPress={() => void Linking.openURL(legalAgreementUrl(language, 'terms'))}><Text style={styles.privacyLink}>{t('legal.terms')}</Text></Pressable><Pressable accessibilityRole="link" onPress={() => void Linking.openURL(privacyNoticeUrl(language, 'app'))}><Text style={styles.privacyLink}>{t('legal.privacyNotice')}</Text></Pressable><Pressable accessibilityRole="link" onPress={() => void Linking.openURL(storageNoticeUrl(language))}><Text style={styles.privacyLink}>{t('legal.storageDetails')}</Text></Pressable></View>
         </Panel>
       </KeyboardAvoidingView>
+      {Platform.OS === 'web' && mode === 'sign-in' && (
+        <nav style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 20, padding: 16 }}>
+          <a style={{color: colors.primary}} href="/learn/library">{library}</a>
+          <a style={{color: colors.primary}} href={'https://masterclassio.com/education/?lang=' + language}>{teachers}</a>
+        </nav>
+      )}
     </SafeAreaView>
   </ScrollView>;
 }

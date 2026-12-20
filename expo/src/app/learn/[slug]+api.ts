@@ -211,7 +211,7 @@ export async function GET(request: Request) {
       <a href="/practice/${file}.html">${worksheet}</a></section>
       <aside><h2>${heading}</h2><p>${details}</p>
       <a href="mailto:info@masterclassio.com?subject=${encodeURIComponent(title+' · Classio web')}&amp;body=${encodeURIComponent(message)}">${action} · info@masterclassio.com</a></aside>
-      <nav>${other ? link(other.slug,other.title) : ''}</nav>`, 'WebPage',lang);
+      <nav><a href="https://masterclassio.com/education/?lang=${lang}">${lang === 'tr' ? 'Öğretmen bul' : lang === 'es' ? 'Buscar docente' : 'Find a teacher'}</a>${other ? link(other.slug,other.title) : ''}</nav>`, 'WebPage',lang);
   }
   try {
     if (slug === 'sitemap.xml') {
@@ -237,7 +237,10 @@ export async function GET(request: Request) {
         return '<section><h2>'+kinds[kind][1]+' · '+items.length+'</h2><ul>'+
           items.map(item => '<li dir="auto">'+link(item.slug,item.label)+'</li>').join('')+'</ul></section>';
       }));
-      return page(slug,title,intro,start+filterBox+groups.join('')+'<aside>'+collectionLinks+'</aside>','CollectionPage');
+      const lesson = tutoring.find(item => item.lang === 'en' && item.slug === 'private-'+subject+'-lessons-istanbul');
+      const help = '<nav><a href="https://masterclassio.com/education/">Find a teacher</a>'+
+        (lesson ? link(lesson.slug,lesson.title) : '')+'</nav>';
+      return page(slug,title,intro,start+filterBox+groups.join('')+help+'<aside>'+collectionLinks+'</aside>','CollectionPage');
     }
     if (Object.hasOwn(kinds,slug)) {
       const kind = slug as Kind;
