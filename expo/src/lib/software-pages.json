@@ -1,0 +1,60 @@
+[
+  {
+    "en": [
+      "tutor-management-software",
+      "Tutor management software for private lessons",
+      "Use Master Classio to keep your calendar, student progress and lesson payments together.",
+      "A student moves Tuesday’s lesson to Friday",
+      "Check Friday’s calendar before agreeing on a time. Move the existing lesson so it appears only once.",
+      "Review the last assignment before Friday and choose one skill to revisit.",
+      "After class, record attendance and check the payment status before planning the next session."
+    ],
+    "es": [
+      "gestion-de-clases-particulares",
+      "Gestión de clases particulares",
+      "Organiza tu calendario, el progreso de tus estudiantes y los pagos en Master Classio.",
+      "Un estudiante cambia su clase del martes al viernes",
+      "Consulta tu disponibilidad y mueve la clase original para evitar duplicados.",
+      "Revisa la última tarea y elige una habilidad para practicar el viernes.",
+      "Después de clase, registra la asistencia y comprueba el estado del pago."
+    ],
+    "tr": [
+      "ozel-ders-yonetimi",
+      "Özel ders yönetim yazılımı",
+      "Master Classio ile takviminizi, öğrencilerinizin gelişimini ve ders ödemelerini birlikte takip edin.",
+      "Öğrenciniz salı dersini cumaya almak istiyor",
+      "Cuma gününü kontrol edin. Yeni kayıt açmadan mevcut dersi taşıyın.",
+      "Son ödevi inceleyip cuma günü tekrar edeceğiniz bir beceri seçin.",
+      "Dersin ardından yoklamayı kaydedin ve ödeme durumunu kontrol edin."
+    ]
+  },
+  {
+    "en": [
+      "teacher-planning-software",
+      "Lesson planning software for teachers",
+      "Draft a lesson with the Master Classio AI planner and choose practice materials from the public library.",
+      "A 30-minute A2 English lesson on daily routines",
+      "Give the planner a concrete goal. Ask for a pair activity where students compare morning routines using frequency adverbs.",
+      "Review the draft. Allow five minutes to model “I usually walk to school” and fifteen for partner interviews.",
+      "Use the last ten minutes for a written comparison. Pick a worksheet that practises third-person verbs for homework."
+    ],
+    "es": [
+      "planificacion-de-clases",
+      "Planificación de clases para docentes",
+      "Prepara un borrador con la IA de Master Classio y elige actividades de la biblioteca pública.",
+      "Una clase de inglés A2 de 30 minutos sobre rutinas",
+      "Pide al planificador una actividad en parejas para comparar rutinas con adverbios de frecuencia.",
+      "Revisa el borrador. Dedica cinco minutos al ejemplo “I usually walk to school” y quince a entrevistas en parejas.",
+      "Reserva diez minutos para una comparación escrita. Elige una ficha de verbos en tercera persona para casa."
+    ],
+    "tr": [
+      "ders-planlama",
+      "Öğretmenler için ders planlama yazılımı",
+      "Master Classio ile yapay zekâ destekli bir taslak oluşturun ve açık kütüphaneden etkinlik seçin.",
+      "Günlük rutinler üzerine 30 dakikalık A2 İngilizce dersi",
+      "Planlayıcıdan sıklık zarflarıyla sabah rutinlerini karşılaştıran bir eşli çalışma isteyin.",
+      "Taslağı gözden geçirin. “I usually walk to school” örneğine beş, karşılıklı görüşmelere on beş dakika ayırın.",
+      "Son on dakikada yazılı karşılaştırma yaptırın. Ödev için üçüncü tekil şahıs fiillerini çalıştıran bir sayfa seçin."
+    ]
+  }
+]

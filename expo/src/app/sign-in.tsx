@@ -5,7 +5,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Image, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ActionFeedback, Button, Field, Panel } from '@/components/ui';
+import { channels } from '@/lib/signup-source';
+import { ActionFeedback, Button, Field, Panel, SelectField } from '@/components/ui';
 import { PreferenceSwitcher } from '@/components/preference-switcher';
 import { GoogleSignIn } from '@/components/google-sign-in';
 import { useAuth } from '@/providers/auth-provider';
@@ -18,7 +19,7 @@ import { legalAgreementUrl, privacyNoticeUrl, storageNoticeUrl } from '@/lib/pri
 import { currentEducationIntent, educationIntentDestination, rememberEducationIntent } from '@/lib/education-intent';
 
 export default function SignInScreen() {
-  const educationParams = useLocalSearchParams<{ education?: string; subject?: string; accountDeletion?: string }>();
+  const educationParams = useLocalSearchParams<{ mode?: string; entry?: string; education?: string; subject?: string; accountDeletion?: string }>();
   const { width } = useWindowDimensions();
   const [webWidth, setWebWidth] = useState<number | null>(null);
   // The OAuth redirect result is consumed once after browser navigation.
@@ -34,6 +35,15 @@ export default function SignInScreen() {
   const { language, t } = useAppPreferences();
   const { configured, loading, user, profile, error: authError, signIn, signInWithMagicLink, signInWithGoogle, signInWithGoogleIdToken, signUp, sendPasswordReset } = useAuth();
   const { start: startHomeIntro, cancel: cancelHomeIntro } = useHomeIntro();
+  const [source, setSource] = useState('');
+  const [question,skip,referral,other] = {
+    en:['How did you hear about Master Classio? (optional)','Prefer not to say','Teacher or friend','Other'],
+    es:['¿Cómo conociste Master Classio? (opcional)','Prefiero no responder','Docente o amigo','Otro'],
+    tr:['Master Classio’yu nasıl duydunuz? (isteğe bağlı)','Yanıtlamak istemiyorum','Öğretmen veya arkadaş','Diğer'],
+  }[language];
+  useEffect(() => {
+    if (educationParams.mode === 'sign-up' && !educationParams.accountDeletion) setMode('sign-up');
+  }, [educationParams.mode, educationParams.accountDeletion]);
   const [mode, setMode] = useState<'sign-in' | 'sign-up' | 'forgot'>('sign-in');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -82,7 +92,7 @@ export default function SignInScreen() {
   const submit = async () => {
     if (mode === 'sign-in' && !accountDeletion) startHomeIntro();
     setSubmitting(true); setMessage(null);
-    const error = mode === 'sign-in' ? await signIn(email, password) : await signUp(email, password, educationRedirect());
+    const error = mode === 'sign-in' ? await signIn(email, password) : await signUp(email, password, educationRedirect(), source, educationParams.entry);
     setSubmitting(false);
     if (error) { cancelHomeIntro(); setMessageTone('error'); setMessageContext('password'); setMessage(error); }
     else if (mode === 'sign-up') { setMessageTone('success'); setMessageContext('password'); setMessage(t('auth.confirmEmail')); }
@@ -145,6 +155,8 @@ export default function SignInScreen() {
             <View style={styles.fieldGroup}><Text style={styles.label}>{t('auth.email')}</Text><Field accessibilityLabel={t('auth.email')} autoCapitalize="none" autoComplete="email" keyboardType="email-address" placeholder="you@example.com" value={email} onChangeText={setEmail} /></View>
             {mode !== 'forgot' ? <View style={styles.fieldGroup}><Text style={styles.label}>{t('auth.password')}</Text><Field accessibilityLabel={t('auth.password')} autoCapitalize="none" autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'} placeholder={mode === 'sign-in' ? t('auth.passwordPlaceholder') : t('auth.newPasswordPlaceholder')} secureTextEntry value={password} onChangeText={setPassword} /></View> : null}
 
+            {mode === 'sign-up' && <SelectField label={question} value={source} onChange={setSource}
+              options={['', ...channels].map(value => ({value, label: value === 'referral' ? referral : value === 'other' ? other : value || skip}))} />}
             {mode === 'forgot' ? <Button disabled={submitting || !email.trim()} onPress={() => void requestReset()}>{submitting ? t('auth.wait') : t('auth.sendReset')}</Button> : <Button disabled={submitting || !email || !password} onPress={() => void submit()}>{submitting ? t('auth.wait') : mode === 'sign-in' ? t('auth.signInButton') : t('auth.createButton')}</Button>}
             {messageContext === 'password' ? <ActionFeedback message={message} onDismiss={(shown) => setMessage((current) => current === shown ? '' : current)} tone={messageTone} /> : null}
             {mode === 'forgot' ? <Button secondary onPress={() => { setMode('sign-in'); setMessage(null); }}>{t('auth.backToSignIn')}</Button> : null}

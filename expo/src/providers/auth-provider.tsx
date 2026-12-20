@@ -1,3 +1,4 @@
+import { signupSource } from '@/lib/signup-source';
 import type { Session } from '@supabase/supabase-js';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
@@ -18,7 +19,7 @@ type AuthContextValue = AuthState & {
   signInWithMagicLink: (email: string, redirectTo?: string, allowAccountCreation?: boolean) => Promise<string | null>;
   signInWithGoogle: (invalidCallbackMessage: string) => Promise<string | null>;
   signInWithGoogleIdToken: (token: string, nonce: string) => Promise<string | null>;
-  signUp: (email: string, password: string, redirectTo?: string) => Promise<string | null>;
+  signUp: (email: string, password: string, redirectTo?: string, source?: string, entry?: string) => Promise<string | null>;
   sendPasswordReset: (email: string) => Promise<string | null>;
   setAccountPassword: (password: string) => Promise<string | null>;
   updatePassword: (password: string) => Promise<string | null>;
@@ -145,7 +146,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     return error?.message ?? null;
   }, []);
 
-  const signUp = useCallback(async (email: string, password: string, redirectTo?: string) => {
+  const signUp = useCallback(async (email: string, password: string, redirectTo?: string, source?: string, entry?: string) => {
     if (!supabase) return 'Supabase is not configured.';
     const emailRedirectTo = Platform.OS === 'web'
       ? redirectTo || (typeof window === 'undefined' ? undefined : `${window.location.origin}/home`)
@@ -153,7 +154,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     const { error } = await supabase.auth.signUp({
       email: email.trim().toLowerCase(),
       password,
-      options: { emailRedirectTo },
+      options: { emailRedirectTo, data: signupSource(source, entry) },
     });
     return error?.message ?? null;
   }, []);

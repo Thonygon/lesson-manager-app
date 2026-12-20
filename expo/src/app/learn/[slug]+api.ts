@@ -17,8 +17,16 @@ const headers = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options'
 const missing = () => new Response('Page unavailable', { status: 404, headers });
 const link = (slug: string, label: string) => '<a href="/learn/' + slug + '">' + escapeHtml(label) + '</a>';
 
+import software from '../../lib/software-pages.json';
+const softwarePages = software.flatMap((group,index) => {
+  const variants = {en:group.en[0],es:group.es[0],tr:group.tr[0]};
+  return (['en','es','tr'] as const).map(lang => ({
+    lang, variants, slug:variants[lang], copy:group[lang], image:index+1,
+  }));
+});
+
 function page(slug: string, title: string, intro: string, content: string, type = 'LearningResource', lang = 'en', education: Record<string, string> = {}, header = intro) {
-  const variants = guideRoutes.find(item => item.slug === slug)?.variants ?? tutoring.find(item => item.slug === slug)?.variants;
+  const variants = guideRoutes.find(item => item.slug === slug)?.variants ?? tutoring.find(item => item.slug === slug)?.variants ?? softwarePages.find(item => item.slug === slug)?.variants;
   const alternates = variants ? Object.entries(variants).map(([code,path]) =>
     '<link rel="alternate" hreflang="'+code+'" href="'+origin+'/learn/'+path+'">').join('') : '';
   const url = origin + '/learn/' + slug;
@@ -185,6 +193,21 @@ const collectionLinks = Object.entries(collections).map(([key,[title]]) => link(
 
 export async function GET(request: Request) {
   const slug = new URL(request.url).pathname.split('/').pop() || '';
+  const toolPage = softwarePages.find(item => item.slug === slug);
+  if (toolPage) {
+    const {lang, variants, copy, image} = toolPage;
+    const [,title,intro,example,...steps] = copy;
+    const [action,library,alt] = {
+      en:['Create a free account','Explore public resources','Master Classio in English'],
+      es:['Crear una cuenta gratuita','Explorar recursos públicos','Master Classio en inglés'],
+      tr:['Ücretsiz hesap oluştur','Açık kaynakları incele','İngilizce Master Classio ekranı'],
+    }[lang];
+    const other = software[image === 1 ? 1 : 0][lang];
+    return page(slug,title,intro,`<nav>${link(variants.en,'English')}${link(variants.es,'Español')}${link(variants.tr,'Türkçe')}</nav>
+      <img src="/practice/${image}.png" width="1270" height="760" style="width:100%;height:auto" alt="${alt} · ${escapeHtml(title)}">
+      <section><h2>${escapeHtml(example)}</h2><ol>${steps.map(step => '<li>'+escapeHtml(step)+'</li>').join('')}</ol></section>
+      <nav><a href="/sign-in?mode=sign-up&amp;entry=${slug}">${action}</a>${link('library',library)}${link(other[0],other[1])}</nav>`, 'WebPage', lang);
+  }
   const route = guideRoutes.find(item => item.slug === slug);
   if (route) {
     const {tool,lang,variants,copy} = route;
@@ -216,12 +239,12 @@ export async function GET(request: Request) {
   try {
     if (slug === 'sitemap.xml') {
       const groups = await Promise.all(keys.map(kind => directory(kind,true)));
-      const paths = ['library',...Object.keys(workshops),...Object.keys(guides),...Object.keys(lessons),...keys,...guideRoutes.filter(item => item.lang !== 'en').map(item => item.slug),...Object.keys(collections),...tutoring.filter(item => item.lang !== 'tr').map(item => item.slug),...groups.flat().map(item => item.slug)];
+      const paths = ['library',...softwarePages.map(item => item.slug),...Object.keys(workshops),...Object.keys(guides),...Object.keys(lessons),...keys,...guideRoutes.filter(item => item.lang !== 'en').map(item => item.slug),...Object.keys(collections),...tutoring.filter(item => item.lang !== 'tr').map(item => item.slug),...groups.flat().map(item => item.slug)];
       return new Response('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + paths.map(path => '<url><loc>'+origin+'/learn/'+path+'</loc></url>').join('') + '</urlset>',
         { headers: { ...headers, 'Content-Type': 'application/xml; charset=utf-8' } });
     }
     if (slug === 'library') return page(slug,'Teaching library','Browse public resources by type or try a sample activity.',
-      '<section><h2>Choose a language and level</h2>'+workshopLinks()+'</section><section><h2>By subject and CEFR level</h2>'+collectionLinks+'</section><section><h2>Public materials</h2><nav>'+keys.map(kind => link(kind,kinds[kind][1])).join('')+'</nav></section><section><h2>Teacher tools</h2>'+guideLinks+'<p>'+link(translations.es['ai-lesson-planner'][0],'Herramientas en español')+' · '+link(translations.tr['ai-lesson-planner'][0],'Türkçe araçlar')+'</p></section><aside>'+lessonLinks+'</aside>', 'CollectionPage');
+      '<section><h2>Choose a language and level</h2>'+workshopLinks()+'</section><section><h2>By subject and CEFR level</h2>'+collectionLinks+'</section><section><h2>Public materials</h2><nav>'+keys.map(kind => link(kind,kinds[kind][1])).join('')+'</nav></section><section><h2>Teacher tools</h2><nav>'+software.map(group => link(group.en[0],group.en[1])).join('')+'</nav>'+guideLinks+'<p>'+link(translations.es['ai-lesson-planner'][0],'Herramientas en español')+' · '+link(translations.tr['ai-lesson-planner'][0],'Türkçe araçlar')+'</p></section><aside>'+lessonLinks+'</aside>', 'CollectionPage');
     if (Object.hasOwn(collections,slug) || Object.hasOwn(workshops,slug)) {
       const [subject,level] = slug.split('-');
       const [title,intro] = level

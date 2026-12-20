@@ -19,6 +19,16 @@ global.fetch = async input => {
   })));
 };
 async function test() {
+  for (const group of require('../src/lib/software-pages.json')) {
+    for (const [lang,[slug,title]] of Object.entries(group)) {
+      const response = await run(slug);
+      assert.equal(response.status,200);
+      const html = await response.text();
+      assert.ok(html.includes(title) && html.includes('mode=sign-up&amp;entry='+slug));
+      assert.ok(html.includes('lang="'+lang+'"'));
+      for (const [path] of Object.values(group)) assert.ok(html.includes('/learn/'+path));
+    }
+  }
   for (const slug of ['other-1','worksheet-1x','exam-0','__proto__','plan-']) assert.equal((await run(slug)).status,404);
   assert.equal(seen.length,0);
   for (const slug of ['english','a2']) {
