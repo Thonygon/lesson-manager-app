@@ -17,7 +17,7 @@ const headers = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options'
 const missing = () => new Response('Page unavailable', { status: 404, headers });
 const link = (slug: string, label: string) => '<a href="/learn/' + slug + '">' + escapeHtml(label) + '</a>';
 
-function page(slug: string, title: string, intro: string, content: string, type = 'LearningResource', lang = 'en', education: Record<string, string> = {}) {
+function page(slug: string, title: string, intro: string, content: string, type = 'LearningResource', lang = 'en', education: Record<string, string> = {}, header = intro) {
   const variants = guideRoutes.find(item => item.slug === slug)?.variants ?? tutoring.find(item => item.slug === slug)?.variants;
   const alternates = variants ? Object.entries(variants).map(([code,path]) =>
     '<link rel="alternate" hreflang="'+code+'" href="'+origin+'/learn/'+path+'">').join('') : '';
@@ -27,6 +27,9 @@ function page(slug: string, title: string, intro: string, content: string, type 
   const heading = escapeHtml(title);
   const context = [education.educationalLevel,education.teaches,education.learningResourceType]
     .filter(value => value && !title.toLowerCase().includes(value.toLowerCase())).join(' ');
+  const [share,done,copy] = lang === 'es' ? ['Compartir','Enlace copiado','Copiar enlace']
+    : lang === 'tr' ? ['Paylaş','Bağlantı kopyalandı','Bağlantıyı kopyala']
+    : ['Share','Link copied','Copy link'];
   const searchTitle = heading + (context ? ' – '+escapeHtml(context) : '');
   const desc = escapeHtml(intro);
   return new Response(`<!doctype html><html lang="${lang}"><head><meta charset="utf-8">
@@ -34,9 +37,12 @@ function page(slug: string, title: string, intro: string, content: string, type 
 <title>${searchTitle} | Master Classio</title><meta name="description" content="${desc}">
 ${alternates}<link rel="canonical" href="${url}"><link rel="stylesheet" href="/practice/lesson.css">
 <meta property="og:title" content="${searchTitle}"><meta property="og:description" content="${desc}"><meta property="og:url" content="${url}">
+<meta property="og:site_name" content="Master Classio"><meta property="og:type" content="website">
+<meta property="og:image" content="${origin}/logo_classio_light.png"><meta property="og:image:alt" content="Classio">
+<script defer src="/practice/share.js"></script>
 <script type="application/ld+json">${json}</script></head>
 <body><nav><a href="/">Master Classio</a>${link('library',lang === 'tr' ? 'Kaynaklar' : lang === 'es' ? 'Biblioteca' : 'Teaching library')}</nav>
-<main><header><h1 dir="auto">${heading}</h1><p dir="auto">${desc}</p></header>${content}</main>
+<main><header><h1 dir="auto">${heading}</h1><p dir="auto">${escapeHtml(header)}</p><div class="share screen" data-share="${share}" data-done="${done}" data-copy="${copy}"></div></header>${content}</main>
 <footer><a href="https://masterclassio.com/education/">Classio Education</a><a href="/">Classio</a></footer></body></html>`,
     { headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' } });
 }
@@ -250,10 +256,12 @@ export async function GET(request: Request) {
     const level = clean(row.level || row.level_or_band);
     const subject = clean(row.subject);
     const topic = clean(row.topic) || title;
-    const info = [level,subject,label,clean(row.learner_stage)].filter(Boolean).join(' · ');
+    const readable = (value: unknown) => clean(value).replaceAll('_',' ').replace(/^./,c => c.toUpperCase());
+    const stage = readable(row.learner_stage).replace(/ stage$/i,'');
+    const info = [level,readable(subject),label,stage].filter(Boolean).join(' · ');
     const counts = kind === 'program' ? [['Units',row.total_units],['Topics',row.total_topics]]
       .filter(([,n]) => typeof n === 'number' && n > 0).map(([name,n]) => name + ': ' + n).join(' · ') : '';
-    const exercises = Array.isArray(row.exercise_types) ? row.exercise_types.map(clean).filter(Boolean).slice(0,8).join(', ') : '';
+    const exercises = Array.isArray(row.exercise_types) ? row.exercise_types.map(readable).filter(Boolean).slice(0,8).join(', ') : '';
     const focus = '<bdi>' + escapeHtml(topic) + '</bdi>';
     const activities = {
       program: ['Choose a starting point', 'Write one question about '+focus+' that you want to answer. Find the unit that addresses it. After that unit, answer without looking and identify what to revisit.'],
@@ -270,8 +278,14 @@ export async function GET(request: Request) {
     const related = [subject,level].map(value => value.toLowerCase()).filter(value => Object.hasOwn(collections,value))
       .map(value => link(value,collections[value as keyof typeof collections][0])).join('');
     const [activity,task] = activities[kind];
-    const summary = [...new Set([clean(row.topic),clean(row[extra]),counts,exercises])].filter(x=>x && x!==title).map(x=>'<p dir="auto">'+escapeHtml(x)+'</p>').join('');
-    return page(slug,title,info + " — " + topic,`<section><h2>${label} overview</h2>${summary}<a href="/?resourceKind=${kind}&amp;resourceId=${id}">Open this resource in Classio</a></section><aside><h2>${activity}</h2><p>${task}</p></aside><section><h2>Teaching tip</h2>${tip}</section><nav>${combined}${related}${link(kind,'Browse similar materials')}${tool}</nav>`, 'LearningResource', 'en', { learningResourceType: label, ...(subject ? { teaches: subject.replace(/^./,c => c.toUpperCase()) } : {}), ...(level ? { educationalLevel: level } : {}), about: topic });
+    const detail = ['worksheet','exam','oral_presentation'].includes(kind) ? readable(row[extra]) : clean(row[extra]);
+    const facts = [...new Set([topic,detail,counts,exercises])].filter(x => x && x.toLowerCase() !== title.toLowerCase());
+    const intro = info+' — '+topic;
+    const summary = facts.map(x => '<p dir="auto">'+escapeHtml(x)+'</p>').join('');
+    const lesson = tutoring.find(item => item.lang === 'en' && item.slug === 'private-'+subject.toLowerCase()+'-lessons-istanbul');
+    const support = '<section><h2>Practise with a teacher</h2><nav><a href="https://masterclassio.com/education/">Find a teacher</a>'+
+      (lesson ? link(lesson.slug,lesson.title) : '')+'</nav></section>';
+    return page(slug,title,intro,`<section>${summary ? '<h2>'+label+' overview</h2>'+summary : ''}<a href="/?resourceKind=${kind}&amp;resourceId=${id}">Open this resource in Classio</a></section><aside><h2>${activity}</h2><p>${task}</p></aside><section><h2>Teaching tip</h2>${tip}</section><nav>${combined}${related}${link(kind,'Browse similar materials')}${tool}</nav>${support}`, 'LearningResource', 'en', { learningResourceType: label, ...(subject ? { teaches: subject.replace(/^./,c => c.toUpperCase()) } : {}), ...(level ? { educationalLevel: level } : {}), about: topic }, info);
   } catch {
     return new Response('Temporarily unavailable', { status: 503, headers: { ...headers,'Retry-After':'60' } });
   }

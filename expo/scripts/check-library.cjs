@@ -15,7 +15,7 @@ global.fetch = async input => {
   if (id === 'eq.3') return Response.json({}, {status:403});
   const count = url.pathname.endsWith('/worksheets') && !id && url.searchParams.get('offset') === '0' ? 500 : 1;
   return Response.json(Array.from({length:count},(_,i)=>({
-    subject: i % 2 ? 'English' : 'english', level_or_band: 'A2', topic: 'Travel & food', total_units: 4, id: Number(url.searchParams.get('offset')) + i + 1, title:'</script><script>alert(1)</script>', author_name:'hidden',
+    subject: i % 2 ? 'English' : 'english', level_or_band: 'A2', learner_stage: 'upper_secondary', worksheet_type: 'error_correction', topic: 'Travel & food', total_units: 4, id: Number(url.searchParams.get('offset')) + i + 1, title:'</script><script>alert(1)</script>', author_name:'hidden',
   })));
 };
 async function test() {
@@ -46,6 +46,10 @@ async function test() {
   }
   const detail = await (await run('worksheet-1')).text();
   assert.ok(detail.includes('/learn/english-a2"') && detail.includes('A2 English Worksheet'));
+  assert.ok(detail.includes('Upper secondary') && detail.includes('Error correction'));
+  assert.ok(!detail.includes('upper_secondary') && !detail.includes('error_correction'));
+  assert.ok(detail.includes('/learn/private-english-lessons-istanbul'));
+  assert.ok(detail.includes('data-share="Share"') && detail.includes('og:image'));
   assert.ok(detail.includes('/learn/ai-worksheet-generator"'));
   for (const subject of ['english', 'spanish']) {
     const slug = 'private-'+subject+'-lessons-istanbul';

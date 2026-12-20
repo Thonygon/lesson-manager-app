@@ -23,3 +23,6 @@ body{overflow-wrap:anywhere}
 .finder~section li+li{border-top:1px solid #dbe5eb}
 .finder~section a{display:block;padding:10px 0}
 @media print{.finder:not([hidden]){display:none}}
+.share button{font:inherit;font-weight:650;color:#076763;background:white;border:1px solid currentColor;border-radius:12px;padding:9px 18px;cursor:pointer}
+.share button:hover,.share button:focus-visible{background:#076763;color:white}
+.share span{margin-inline-start:12px}
