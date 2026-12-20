@@ -15,7 +15,7 @@ global.fetch = async input => {
   if (id === 'eq.3') return Response.json({}, {status:403});
   const count = url.pathname.endsWith('/worksheets') && !id && url.searchParams.get('offset') === '0' ? 500 : 1;
   return Response.json(Array.from({length:count},(_,i)=>({
-    subject: i % 2 ? 'English' : 'english', level_or_band: 'A2', learner_stage: 'upper_secondary', worksheet_type: 'error_correction', topic: 'Travel & food', total_units: 4, id: Number(url.searchParams.get('offset')) + i + 1, title:'</script><script>alert(1)</script>', author_name:'hidden',
+    subject: i % 2 ? 'English' : 'english', level_or_band: 'A2', learner_stage: 'upper_secondary', worksheet_type: 'error_correction', topic: 'Travel & food', total_units: 4, id: Number(url.searchParams.get('offset')) + i + 1, title:'</script><script>alert(1)</script>', author_name:'private-author-fixture',
   })));
 };
 async function test() {
@@ -44,7 +44,15 @@ async function test() {
   }
   const xml = await (await run('sitemap.xml')).text();
   assert.ok(xml.includes('worksheet-501</loc>'));
-  const library = await (await run('library')).text();
+  const redirect = await run('library');
+  assert.equal(redirect.status,301);
+  assert.equal(redirect.headers.get('location'),'https://masterclassio.com/resources/');
+  assert.ok(!xml.includes('/learn/library</loc>') && xml.includes('/learn/topics</loc>'));
+  const library = await (await run('topics')).text();
+  for (const route of ['topics','english-a2','worksheet-1','teacher-planning-software','ai-lesson-planner']) {
+    const content = await (await run(route)).text();
+    assert.ok(content.includes('data-theme-toggle') && content.includes('classio-icon.png') && content.includes('https://masterclassio.com/resources/'));
+  }
   for (const subject of ['english','spanish']) {
     for (const level of ['a1','a2','b1','b2']) {
       const slug = subject+'-'+level;
@@ -81,7 +89,7 @@ async function test() {
     assert.equal(res.status,200);
     assert.match(res.headers.get('cache-control'),/no-store/);
     const html = await res.text();
-    assert.ok(!html.includes('<script>alert') && !html.includes('hidden'));
+    assert.ok(!html.includes('<script>alert') && !html.includes('private-author-fixture'));
     assert.ok(html.includes('Travel &amp; food'));
     if (kind === 'program') assert.ok(html.includes('Units: 4'));
     const schema = JSON.parse(html.split('application/ld+json">')[1].split('</script>')[0]);

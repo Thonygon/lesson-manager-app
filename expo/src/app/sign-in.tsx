@@ -169,7 +169,7 @@ export default function SignInScreen() {
       </KeyboardAvoidingView>
       {Platform.OS === 'web' && mode === 'sign-in' && (
         <nav style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 20, padding: 16 }}>
-          <a style={{color: colors.primary}} href="/learn/library">{library}</a>
+          <a style={{color: colors.primary}} href="https://masterclassio.com/resources/">{library}</a>
           <a style={{color: colors.primary}} href={'https://masterclassio.com/education/?lang=' + language}>{teachers}</a>
         </nav>
       )}

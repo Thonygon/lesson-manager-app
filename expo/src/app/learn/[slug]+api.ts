@@ -39,19 +39,31 @@ function page(slug: string, title: string, intro: string, content: string, type 
     : lang === 'tr' ? ['Paylaş','Bağlantı kopyalandı','Bağlantıyı kopyala']
     : ['Share','Link copied','Copy link'];
   const searchTitle = heading + (context ? ' – '+escapeHtml(context) : '');
+  const [teachers,resources,dark,signin,topics,category] = {
+    en:['Find a teacher','Resources','Dark mode','Sign in','Study by topic','Teaching guide'],
+    es:['Buscar profesor','Recursos','Modo oscuro','Iniciar sesión','Explorar por tema','Guía docente'],
+    tr:['Öğretmen bul','Materyaller','Koyu mod','Giriş yap','Konuya göre çalış','Öğretmen rehberi'],
+  }[lang as 'en'|'es'|'tr'];
+  const art = softwarePages.some(item => item.slug === slug) ? '' :
+    '<img src="/practice/useme5.png" width="1448" height="1086" alt="" fetchpriority="high">';
   const desc = escapeHtml(intro);
   return new Response(`<!doctype html><html lang="${lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${searchTitle} | Master Classio</title><meta name="description" content="${desc}">
-${alternates}<link rel="canonical" href="${url}"><link rel="stylesheet" href="/practice/lesson.css">
+${alternates}<link rel="canonical" href="${url}"><link rel="icon" href="/practice/classio-icon.png"><script src="/practice/theme.js"></script><link rel="stylesheet" href="/practice/lesson.css?v=36">
 <meta property="og:title" content="${searchTitle}"><meta property="og:description" content="${desc}"><meta property="og:url" content="${url}">
 <meta property="og:site_name" content="Master Classio"><meta property="og:type" content="website">
 <meta property="og:image" content="${origin}/logo_classio_light.png"><meta property="og:image:alt" content="Classio">
 <script defer src="/practice/share.js"></script>
 <script type="application/ld+json">${json}</script></head>
-<body><nav><a href="/">Master Classio</a>${link('library',lang === 'tr' ? 'Kaynaklar' : lang === 'es' ? 'Biblioteca' : 'Teaching library')}</nav>
-<main><header><h1 dir="auto">${heading}</h1><p dir="auto">${escapeHtml(header)}</p><div class="share screen" data-share="${share}" data-done="${done}" data-copy="${copy}"></div></header>${content}</main>
-<footer><a href="https://masterclassio.com/education/">Classio Education</a><a href="/">Master Classio</a></footer></body></html>`,
+<body><nav><div class="bar">
+<a class="brand" href="https://masterclassio.com/"><img src="/practice/classio-icon.png" alt="" width="40" height="40"><span><strong>Master</strong> Classio</span></a>
+<a class="directory" href="https://masterclassio.com/education/">${teachers}</a>
+<a class="directory" href="https://masterclassio.com/resources/">${resources}</a>
+<button hidden type="button" data-theme-toggle aria-label="${dark}"></button>
+<a class="signin" href="/sign-in">${signin}</a></div></nav>
+<main><header class="${art ? 'hero' : ''}"><div><a class="kicker" href="https://masterclassio.com/resources/">${education.learningResourceType ? escapeHtml(education.learningResourceType) : tutoring.some(item => item.slug === slug) ? teachers : variants ? category : resources}</a><h1 dir="auto">${heading}</h1><p dir="auto">${escapeHtml(header)}</p><div class="share screen" data-share="${share}" data-done="${done}" data-copy="${copy}"></div></div>${art}</header>${content}</main>
+<footer><a href="https://masterclassio.com/">Master Classio</a><a href="/learn/topics">${topics}</a><a href="https://masterclassio.com/resources/">${resources}</a></footer></body></html>`,
     { headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' } });
 }
 
@@ -73,6 +85,10 @@ async function rows(kind: Kind, id?: string, offset = 0, idsOnly = false) {
   const { data, error } = await query.range(offset, id ? offset : offset + 499);
   if (error) throw Error('Library unavailable');
   return (data ?? []) as unknown as Record<string, unknown>[];
+}
+
+function resourceCard(kind: Kind, item: {slug:string;label:string}) {
+  return '<li dir="auto"><a href="/learn/'+item.slug+'"><small>'+kinds[kind][1]+'</small>'+escapeHtml(item.label)+'</a></li>';
 }
 
 async function directory(kind: Kind, idsOnly: boolean) {
@@ -118,7 +134,7 @@ const lessons = {
   'istanbul-ispanyolca-ozel-ders': ['İspanyolca','İspanyolcaya yeni başlıyorsanız selamlaşma, sipariş verme ve yol sorma gibi günlük durumlarla pratik yapabilirsiniz.',
     'Kafede sipariş verme','Quisiera un café con leche, por favor. ¿Cuánto es?','Sütlü kahve yerine çay sipariş etmek için “un café con leche” ifadesini “un té” ile değiştirin. Ardından fiyatı sorun.', 'spanish-a1-cafe'],
 } as const;
-const guideLinks = Object.entries(guides).map(([slug,[name]]) => link(slug,name)).join(' · ');
+const guideLinks = Object.entries(guides).map(([slug,[name]]) => link(slug,name)).join('');
 const tutoring = (Object.keys(lessons) as (keyof typeof lessons)[]).flatMap(tr => {
   const [subject,intro,topic,example,task,file] = lessons[tr];
   const english = tr === 'istanbul-ingilizce-ozel-ders';
@@ -145,7 +161,7 @@ const enquiries = {
   es: ['Actividad de ejemplo','Abrir la ficha gratuita (instrucciones en inglés)','Consulta horarios y precios','Indica tu nivel, tus objetivos y los días que prefieres. Para clases a domicilio, incluye tu distrito. Evaluamos solicitudes en todo Estambul según el tiempo de desplazamiento y la disponibilidad. También puedes solicitar clases en línea.','Escribir a Classio','Hola, quisiera información sobre las clases.','Mis objetivos y nivel','Días disponibles','Cómo conocí Classio (opcional)'],
   tr: ['Örnek etkinlik','Ücretsiz çalışma kâğıdını aç (İngilizce yönergeler)','Ders hakkında bilgi alın','Seviyenizi, hedefinizi, tercih ettiğiniz günleri ve çevrim içi ya da yüz yüze ders tercihinizi yazın. İstanbul’un tüm ilçelerinden gelen evde ders taleplerini ulaşım ve ders programına göre değerlendiriyoruz. Yüz yüze ders için ilçenizi de belirtin. Uygun saatleri ve ders ücretini sorun.','Classio’ya e-posta gönderin','Merhaba, dersler hakkında bilgi almak istiyorum.','Hedefim ve seviyem','Uygun günlerim','Sizi nasıl buldum (isteğe bağlı)'],
 };
-const lessonLinks = tutoring.map(item => link(item.slug,item.title)).join(' · ');
+const lessonLinks = tutoring.map(item => link(item.slug,item.title)).join('');
 const filterBox = `<div class="finder screen" hidden>
   <label for="find">Filter these resources</label>
   <input id="find" type="search" placeholder="Try A2 or a topic" autocomplete="off">
@@ -187,12 +203,13 @@ const workshopTitle = (slug: string) => {
 };
 const workshopLinks = (filter?: string) => Object.keys(workshops)
   .filter(key => !filter || key.split('-').includes(filter))
-  .map(key => link(key,workshopTitle(key))).join(' · ');
+  .map(key => link(key,workshopTitle(key))).join('');
 
-const collectionLinks = Object.entries(collections).map(([key,[title]]) => link(key,title)).join(' · ');
+const collectionLinks = Object.entries(collections).map(([key,[title]]) => link(key,title)).join('');
 
 export async function GET(request: Request) {
   const slug = new URL(request.url).pathname.split('/').pop() || '';
+  if (slug === 'library') return Response.redirect('https://masterclassio.com/resources/', 301);
   const toolPage = softwarePages.find(item => item.slug === slug);
   if (toolPage) {
     const {lang, variants, copy, image} = toolPage;
@@ -206,7 +223,7 @@ export async function GET(request: Request) {
     return page(slug,title,intro,`<nav>${link(variants.en,'English')}${link(variants.es,'Español')}${link(variants.tr,'Türkçe')}</nav>
       <img src="/practice/${image}.png" width="1270" height="760" style="width:100%;height:auto" alt="${alt} · ${escapeHtml(title)}">
       <section><h2>${escapeHtml(example)}</h2><ol>${steps.map(step => '<li>'+escapeHtml(step)+'</li>').join('')}</ol></section>
-      <nav><a href="/sign-in?mode=sign-up&amp;entry=${slug}">${action}</a>${link('library',library)}${link(other[0],other[1])}</nav>`, 'WebPage', lang);
+      <nav><a href="/sign-in?mode=sign-up&amp;entry=${slug}">${action}</a><a href="https://masterclassio.com/resources/">${library}</a>${link(other[0],other[1])}</nav>`, 'WebPage', lang);
   }
   const route = guideRoutes.find(item => item.slug === slug);
   if (route) {
@@ -239,12 +256,12 @@ export async function GET(request: Request) {
   try {
     if (slug === 'sitemap.xml') {
       const groups = await Promise.all(keys.map(kind => directory(kind,true)));
-      const paths = ['library',...softwarePages.map(item => item.slug),...Object.keys(workshops),...Object.keys(guides),...Object.keys(lessons),...keys,...guideRoutes.filter(item => item.lang !== 'en').map(item => item.slug),...Object.keys(collections),...tutoring.filter(item => item.lang !== 'tr').map(item => item.slug),...groups.flat().map(item => item.slug)];
+      const paths = ['topics',...softwarePages.map(item => item.slug),...Object.keys(workshops),...Object.keys(guides),...Object.keys(lessons),...keys,...guideRoutes.filter(item => item.lang !== 'en').map(item => item.slug),...Object.keys(collections),...tutoring.filter(item => item.lang !== 'tr').map(item => item.slug),...groups.flat().map(item => item.slug)];
       return new Response('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + paths.map(path => '<url><loc>'+origin+'/learn/'+path+'</loc></url>').join('') + '</urlset>',
         { headers: { ...headers, 'Content-Type': 'application/xml; charset=utf-8' } });
     }
-    if (slug === 'library') return page(slug,'Teaching library','Browse public resources by type or try a sample activity.',
-      '<section><h2>Choose a language and level</h2>'+workshopLinks()+'</section><section><h2>By subject and CEFR level</h2>'+collectionLinks+'</section><section><h2>Public materials</h2><nav>'+keys.map(kind => link(kind,kinds[kind][1])).join('')+'</nav></section><section><h2>Teacher tools</h2><nav>'+software.map(group => link(group.en[0],group.en[1])).join('')+'</nav>'+guideLinks+'<p>'+link(translations.es['ai-lesson-planner'][0],'Herramientas en español')+' · '+link(translations.tr['ai-lesson-planner'][0],'Türkçe araçlar')+'</p></section><aside>'+lessonLinks+'</aside>', 'CollectionPage');
+    if (slug === 'topics') return page(slug,'Study by topic','Choose English or Spanish and your level to start with a short activity. Browse the full catalog for individual materials.',
+      '<a class="action" href="https://masterclassio.com/resources/">Browse all resources</a><section><h2>English practice</h2><div class="tiles">'+workshopLinks('english')+'</div></section><section><h2>Spanish practice</h2><div class="tiles">'+workshopLinks('spanish')+'</div></section><section><h2>By subject and CEFR level</h2><nav>'+collectionLinks+'</nav></section><section><h2>Public materials</h2><nav>'+keys.map(kind => link(kind,kinds[kind][1])).join('')+'</nav></section><section><h2>Teacher tools</h2><nav>'+software.map(group => link(group.en[0],group.en[1])).join('')+'</nav><div class="tiles">'+guideLinks+'</div><p>'+link(translations.es['ai-lesson-planner'][0],'Herramientas en español')+' · '+link(translations.tr['ai-lesson-planner'][0],'Türkçe araçlar')+'</p></section><aside><h2>Private lessons in Istanbul</h2><nav>'+lessonLinks+'</nav></aside>', 'CollectionPage');
     if (Object.hasOwn(collections,slug) || Object.hasOwn(workshops,slug)) {
       const [subject,level] = slug.split('-');
       const [title,intro] = level
@@ -258,18 +275,18 @@ export async function GET(request: Request) {
         const items = (await directory(kind,false)).filter(item => level ? item.subject === subject && item.level === level : item.subject === slug || item.level === slug);
         if (!items.length) return '';
         return '<section><h2>'+kinds[kind][1]+' · '+items.length+'</h2><ul>'+
-          items.map(item => '<li dir="auto">'+link(item.slug,item.label)+'</li>').join('')+'</ul></section>';
+          items.map(item => resourceCard(kind,item)).join('')+'</ul></section>';
       }));
       const lesson = tutoring.find(item => item.lang === 'en' && item.slug === 'private-'+subject+'-lessons-istanbul');
       const help = '<nav><a href="https://masterclassio.com/education/">Find a teacher</a>'+
         (lesson ? link(lesson.slug,lesson.title) : '')+'</nav>';
-      return page(slug,title,intro,start+filterBox+groups.join('')+help+'<aside>'+collectionLinks+'</aside>','CollectionPage');
+      return page(slug,title,intro,start+filterBox+groups.join('')+help+'<aside><nav>'+collectionLinks+'</nav></aside>','CollectionPage');
     }
     if (Object.hasOwn(kinds,slug)) {
       const kind = slug as Kind;
       const items = await directory(kind,false);
       return page(slug,kinds[kind][1]+' library','Choose a public resource to preview it and open it in Master Classio.',
-        filterBox+'<section><ul>'+items.map(item => '<li dir="auto">'+link(item.slug,item.label)+'</li>').join('')+'</ul></section>', 'CollectionPage');
+        filterBox+'<section><ul>'+items.map(item => resourceCard(kind,item)).join('')+'</ul></section>', 'CollectionPage');
     }
     const split = slug.indexOf('-');
     const kind = slug.slice(0,split) as Kind;
