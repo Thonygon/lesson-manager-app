@@ -115,7 +115,7 @@ export default function StudentLessonTopicScreen() {
     });
     groups.forEach((items, kind) => {
       void getPublicResourcePreviewImages(kind, items.map((item) => item.id)).then((images) => {
-        if (Object.keys(images).length) setResources((current) => current.map((resource) => images[resource.id] ? { ...resource, imageUrl: images[resource.id] } : resource));
+        if (Object.keys(images).length) setResources((current) => current.map((resource) => resource.kind === kind && images[resource.id] ? { ...resource, imageUrl: images[resource.id] } : resource));
       }).catch((reason) => console.warn('Assigned topic preview images unavailable', reason));
     });
   }, [recommendations]);

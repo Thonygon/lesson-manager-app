@@ -28,7 +28,7 @@ import { PreferenceSwitcher } from '@/components/preference-switcher';
 import { formatPublicCopy, publicCopy } from '@/lib/public-copy';
 import { publicConfig } from '@/lib/supabase';
 import { useAppPreferences } from '@/providers/app-preferences';
-import { getPublicResourceDetail, getPublicResourcePreviewImages, getExplorerPublicResources, getExplorerPublicExamPage, type PublicResource, type PublicResourceKind } from '@/services/public-data';
+import { getPublicResourceDetail, getExplorerPublicResources, getExplorerPublicExamPage, type PublicResource, type PublicResourceKind } from '@/services/public-data';
 import { colors } from '@/theme';
 import { legalAgreementUrl, privacyNoticeUrl, storageNoticeUrl } from '@/lib/privacy-notices';
 import { canonicalSubjectKey, canonicalSubjectLabel } from '@/lib/subjects';
@@ -91,7 +91,6 @@ export default function HomeScreen() {
   const toolsY = useRef(0);
   const selectedToolY = useRef(0);
   const pendingToolScroll = useRef(false);
-  const hydratedImages = useRef(new Set<string>());
   const [resources, setResources] = useState<PublicResource[]>([]);
   const [resourcesLoading, setResourcesLoading] = useState(true);
   const [resourceError, setResourceError] = useState('');
@@ -197,18 +196,6 @@ export default function HomeScreen() {
 
   const totalResourcePages = Math.max(1, Math.ceil(visibleResources.length / 18));
   const pagedResources = visibleResources.slice((resourcePage - 1) * 18, resourcePage * 18);
-  useEffect(() => {
-    if (kind === 'video') return;
-    const missing = pagedResources.filter((item) => !item.imageUrl && !hydratedImages.current.has(`${item.kind}:${item.id}`));
-    if (!missing.length) return;
-    missing.forEach((item) => hydratedImages.current.add(`${item.kind}:${item.id}`));
-    void getPublicResourcePreviewImages(kind, missing.map((item) => item.id)).then((images) => {
-      if (!Object.keys(images).length) return;
-      setResources((current) => current.map((item) => item.kind === kind && images[item.id] ? { ...item, imageUrl: images[item.id] } : item));
-      setSelected((current) => current && images[current.id] ? { ...current, imageUrl: images[current.id] } : current);
-    });
-  }, [kind, pagedResources]);
-
   const recommended = recommendedRange(goalSubject, modalities, audiences, education, currency);
   const goal = Number(incomeGoal);
   const plan = buildIncomePlan(goal, Number(hourlyRate), audiences);

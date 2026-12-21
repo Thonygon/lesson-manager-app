@@ -80,7 +80,7 @@ ${shell.footer}</body></html>`;
 }
 
 // Exams use the same server-only access as public-exams. Never query payload or identity columns.
-async function rows(kind: Kind, id?: string, offset = 0, idsOnly = false, artwork = false, peers?: {subject:string;level:string;exclude:string}) {
+async function rows(kind: Kind, id?: string, offset = 0, idsOnly = false, artwork = false, peers?: {subject:string;level:string;exclude:string}, laterSections = false) {
   const base = process.env.SUPABASE_URL || process.env.EXPO_PUBLIC_SUPABASE_URL;
   const key = kind === 'exam' ? process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
     : process.env.SUPABASE_ANON_KEY || process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -91,7 +91,7 @@ async function rows(kind: Kind, id?: string, offset = 0, idsOnly = false, artwor
   if (id && kind === 'exam') fields.push('exercise_types');
   if (id) fields.push('learner_stage', extra, ...(kind === 'program' ? [] : ['topic']));
   const client = createClient(base, key, { auth: { persistSession: false, autoRefreshToken: false } });
-  const projection = peers ? 'id,title' : artwork ? imageFields[kind] : idsOnly ? 'id' : fields.join(',');
+  const projection = laterSections && kind === 'exam' ? laterExamImages : peers ? 'id,title' : artwork ? imageFields[kind] : idsOnly ? 'id' : fields.join(',');
   const query = client.from(table).select(projection)
     .eq('is_public', true).neq('status','archived').order('id');
   if (peers) {
@@ -134,11 +134,13 @@ const imageFields: Record<Kind,string> = {
   worksheet:'cover:worksheet_json->cover_image->>image_data_url,visual:worksheet_json->visual_supports->0->>image_data_url',
   oral_presentation:'cover:oral_data->cover_image->>image_data_url,visual:oral_data->picture->>image_data_url',
   // Legacy exams store illustrations on individual sections. Project only image fields.
-  exam:['cover:exam_data->cover_image->>image_data_url',
-    ...Array.from({length: 6}, (_,i) => `section${i}:exam_data->sections->${i}->visual_support->>image_data_url`),
-  ].join(','),
+  exam:'cover:exam_data->cover_image->>image_data_url,section0:exam_data->sections->0->visual_support->>image_data_url',
   video:'thumbnail_url,video_id',
 };
+
+// Avoid downloading up to five extra full-size illustrations for a single card.
+const laterExamImages = Array.from({length:5}, (_,i) =>
+  `section${i+1}:exam_data->sections->${i+1}->visual_support->>image_data_url`).join(',');
 
 // Per warm worker, at most 4 MiB of resized JPEGs. Never cache access decisions.
 const previews = new Map<string, Buffer>();
@@ -171,7 +173,15 @@ async function resourceImage(slug: string, card = false) {
         ? thumb : /^[A-Za-z0-9_-]{11}$/.test(video) ? 'https://i.ytimg.com/vi/'+video+'/hqdefault.jpg' : '';
       return url ? new Response(null,{status:302,headers:{...headers,Location:url}}) : fallback();
     }
-    for (const image of [row.cover,row.visual,...(kind === 'exam' ? Array.from({length:6},(_,i)=>row['section'+i]) : [])]) {
+    async function* candidates() {
+      yield row.cover;
+      yield row.visual;
+      if (kind !== 'exam') return;
+      yield row.section0;
+      const [later] = await rows(kind,id,0,false,true,undefined,true);
+      if (later) for (let i=1; i<=5; i++) yield later['section'+i];
+    }
+    for await (const image of candidates()) {
       if (typeof image !== 'string' || image.length > 5500000) continue;
       const prefix = /^data:image\/(jpeg|png|webp);base64,/.exec(image);
       if (!prefix) continue;

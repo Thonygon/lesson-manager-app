@@ -44,7 +44,7 @@ assert.equal(studentVideoAccess([{ id: 'free', features_json: { videos_access: f
 assert.equal(studentVideoAccess(planRows, { plan_id: 'hidden_plan', subscription_status: 'active' }, 'free'), false);
 
 getStudentPublicPracticeResources().then(() => {
-  assert.deepEqual(resourceLoads, [[['worksheet', 'exam'], 120]]);
+  assert.deepEqual(resourceLoads, [[['worksheet', 'exam'], 300]]);
   assert.ok(calls.some((entry) => entry[0] === 'filter' && entry[1] === 'user_subscriptions' && entry[2] === 'user_id' && entry[3] === 'student-1'));
   assert.ok(calls.some((entry) => entry[0] === 'filter' && entry[1] === 'profiles' && entry[2] === 'user_id' && entry[3] === 'student-1'));
   console.log('Student resource access fixtures passed');

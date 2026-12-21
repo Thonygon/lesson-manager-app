@@ -70,7 +70,7 @@ export default function StudentHomeScreen() {
     groups.forEach((items, resourceKind) => {
       void getPublicResourcePreviewImages(resourceKind, items.map((item) => item.id)).then((images) => {
         if (!Object.keys(images).length) return;
-        setResources((current) => current.map((item) => images[item.id] ? { ...item, imageUrl: images[item.id] } : item));
+        setResources((current) => current.map((item) => item.kind === resourceKind && images[item.id] ? { ...item, imageUrl: images[item.id] } : item));
       });
     });
   }, [recommendations]);

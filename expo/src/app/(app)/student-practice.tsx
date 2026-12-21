@@ -117,7 +117,7 @@ export default function StudentPracticeScreen() {
     });
     groups.forEach((items, resourceKind) => {
       void getPublicResourcePreviewImages(resourceKind, items.map((item) => item.id)).then((images) => {
-        if (Object.keys(images).length) setPublicItems((current) => current.map((item) => images[item.id] ? { ...item, imageUrl: images[item.id] } : item));
+        if (Object.keys(images).length) setPublicItems((current) => current.map((item) => item.kind === resourceKind && images[item.id] ? { ...item, imageUrl: images[item.id] } : item));
       });
     });
   }, [shown]);

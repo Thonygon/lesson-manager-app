@@ -9,7 +9,7 @@ import { canonicalSubjectKey, canonicalSubjectLabel } from '@/lib/subjects';
 import { youtubeVideoId } from '@/lib/youtube';
 import { canonicalChoice } from '@/services/student-practice-answer-normalization';
 import { oralFamily } from '@/shared/oral-presentation';
-import { extractResourceImageUrl, publicExamThumbnail, type PublicResource, type PublicResourceKind } from '@/services/public-data';
+import { extractResourceImageUrl, publicResourceThumbnail, type PublicResource, type PublicResourceKind } from '@/services/public-data';
 import type { TeacherConnection } from '@/services/teacher-students';
 
 export type ResourceScope = 'mine' | 'community' | 'archive';
@@ -47,7 +47,7 @@ function clean(value: unknown) {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-function normalize(kind: PublicResourceKind, row: Record<string, unknown>): PublicResource {
+function normalize(kind: PublicResourceKind, row: Record<string, unknown>, community: boolean): PublicResource {
   return {
     id: String(row.id ?? ''), kind,
     title: clean(row.title) || 'Untitled resource',
@@ -56,8 +56,7 @@ function normalize(kind: PublicResourceKind, row: Record<string, unknown>): Publ
     stage: clean(row.learner_stage), level: clean(row.level_or_band) || clean(row.level),
     author: clean(row.author_name),
     description: clean(row.program_overview) || clean(row.description) || clean(row.lesson_purpose) || clean(row.worksheet_type) || clean(row.exam_length) || clean(row.exercise_type).replaceAll('_',' '),
-    imageUrl: extractResourceImageUrl(row) || (kind === 'exam' && row.is_public === true && row.status !== 'archived'
-      ? publicExamThumbnail(String(row.id)) : ''),
+    imageUrl: community && kind !== 'video' ? publicResourceThumbnail(kind, String(row.id)) : extractResourceImageUrl(row),
     createdAt: clean(row.updated_at) || clean(row.created_at), raw: row,
   };
 }
@@ -74,7 +73,7 @@ export async function getResourceLibrary(scope: ResourceScope): Promise<{ resour
     const { data, error } = await request;
     return { kind, rows: error ? [] : (data ?? []), failed: Boolean(error) };
   }));
-  const resources = results.flatMap((result) => result.rows.map((row) => normalize(result.kind, row as unknown as Record<string, unknown>)));
+  const resources = results.flatMap((result) => result.rows.map((row) => normalize(result.kind, row as unknown as Record<string, unknown>, scope === 'community')));
   // A bookmarked public resource may have fallen outside the latest 1,000 rows.
   if (scope === 'community' && userData.user) {
     const saved = await getSavedPublicResources();
@@ -86,7 +85,7 @@ export async function getResourceLibrary(scope: ResourceScope): Promise<{ resour
           .in('id', missing.slice(offset, offset + 50)).eq('is_public', true).neq('status', 'archived');
         if (error) throw error;
         for (const row of data ?? []) {
-          const item = normalize(kind, row as unknown as Record<string, unknown>);
+          const item = normalize(kind, row as unknown as Record<string, unknown>, true);
           if (!present.has(`${kind}:${item.id}`)) { resources.push(item); present.add(`${kind}:${item.id}`); }
         }
       }

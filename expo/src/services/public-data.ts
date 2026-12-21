@@ -85,7 +85,7 @@ export function extractResourceImageUrl(payload: unknown, depth = 0): string {
   return '';
 }
 
-function normalize(kind: PublicResourceKind, row: Record<string, unknown>): PublicResource {
+function normalize(kind: PublicResourceKind, row: Record<string, unknown>, detail = false): PublicResource {
   return {
     id: String(row.id ?? `${kind}-${Math.random()}`),
     kind,
@@ -97,7 +97,9 @@ function normalize(kind: PublicResourceKind, row: Record<string, unknown>): Publ
     author: text(row.author_name),
     description:
       text(row.program_overview) || text(row.description) || text(row.lesson_purpose) || text(row.worksheet_type) || text(row.exam_length),
-    imageUrl: extractResourceImageUrl(row),
+    imageUrl: kind === 'video' ? extractResourceImageUrl(row)
+      : detail ? extractResourceImageUrl(row) || hostingApiUrl('/practice/catalog.jpg')
+      : publicResourceThumbnail(kind, String(row.id)),
     createdAt: text(row.created_at),
     raw: row,
   };
@@ -167,36 +169,31 @@ export async function getPublicResourceDetail(kind: PublicResourceKind, id: stri
   if (kind === 'exam') {
     const [row] = await publicExamRows(id);
     if (!row) throw new Error('This public resource is no longer available.');
-    return normalize(kind, row);
+    return normalize(kind, row, true);
   }
   const definition = DEFINITIONS[kind];
   const client = requireSupabase();
   const { data, error } = await client.from(definition.table).select('*').eq('id', id).eq('is_public', true).neq('status', 'archived').maybeSingle();
   if (error) throw error;
   if (!data) throw new Error('This public resource is no longer available.');
-  if (kind !== 'program') return normalize(kind, data as unknown as Record<string, unknown>);
+  if (kind !== 'program') return normalize(kind, data as unknown as Record<string, unknown>, true);
   const [unitResult, topicResult] = await Promise.all([
     client.from('learning_program_units').select('*').eq('program_id', id).order('unit_number'),
     client.from('learning_program_topics').select('*').eq('program_id', id).order('unit_number').order('topic_number'),
   ]);
   if (unitResult.error || topicResult.error) throw unitResult.error ?? topicResult.error;
-  return normalize(kind, { ...(data as Record<string, unknown>), units: unitResult.data ?? [], topics: topicResult.data ?? [] });
+  return normalize(kind, { ...(data as Record<string, unknown>), units: unitResult.data ?? [], topics: topicResult.data ?? [] }, true);
 }
 
-// Exam lists intentionally omit exam_data. Load only the public image endpoint.
-export function publicExamThumbnail(id: string) {
-  return /^(?:[1-9]\d{0,18}|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/i.test(id)
-    ? hostingApiUrl(`/learn/thumb-exam-${id.toLowerCase()}`) : '';
+// List rows carry a URL only. The server checks visibility when the card actually mounts.
+export function publicResourceThumbnail(kind: PublicResourceKind, id: string) {
+  if (kind === 'video' || !/^(?:[1-9]\d{0,18}|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/i.test(id)) return '';
+  return hostingApiUrl(`/learn/thumb-${kind}-${id.toLowerCase()}`);
 }
 
 export async function getPublicResourcePreviewImages(kind: PublicResourceKind, ids: string[]): Promise<Record<string, string>> {
-  if (!ids.length || kind === 'video') return {};
-  if (kind === 'exam') return Object.fromEntries(ids.flatMap(id => {
-    const url = publicExamThumbnail(id);
+  return Object.fromEntries(ids.flatMap(id => {
+    const url = publicResourceThumbnail(kind,id);
     return url ? [[id,url]] : [];
   }));
-  const payloadColumn: Record<Exclude<PublicResourceKind, 'video'>, string> = { program: 'program_data', plan: 'plan_json', worksheet: 'worksheet_json', exam: 'exam_data', oral_presentation: 'oral_data' };
-  const { data, error } = await requireSupabase().from(DEFINITIONS[kind].table).select(`id,${payloadColumn[kind]}`).in('id', ids).eq('is_public', true);
-  if (error) return {};
-  return Object.fromEntries(((data ?? []) as unknown as Record<string, unknown>[]).flatMap((row) => { const imageUrl = extractResourceImageUrl(row); return imageUrl ? [[String(row.id), imageUrl]] : []; }));
 }

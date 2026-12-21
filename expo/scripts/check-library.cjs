@@ -39,7 +39,7 @@ global.fetch = async input => {
   if (id === 'eq.2') return Response.json([]);
   if (id === 'eq.3') return Response.json({}, {status:403});
   const projection = url.searchParams.get('select');
-  if (projection.startsWith('cover:') || projection.startsWith('thumbnail_url')) {
+  if (projection.startsWith('section1:') || projection.startsWith('cover:') || projection.startsWith('thumbnail_url')) {
     if (id === 'eq.12') return Response.json([projection.includes('section2:') ? {section2:'data:image/jpeg;base64,/9j/AA=='} : {}]);
     if (id === 'eq.7') return Response.json([{cover:'data:image/jpeg;base64,'+require('node:fs').readFileSync('public/practice/catalog.jpg').toString('base64')}]);
     if (id === 'eq.4') return Response.json([{cover:'data:image/svg+xml;base64,PHN2Zz4=',thumbnail_url:'https://example.invalid/private'}]);
@@ -52,6 +52,11 @@ global.fetch = async input => {
   })));
 };
 async function test() {
+  for (const kind of ['program','worksheet','oral_presentation','plan','exam']) {
+    const expected = '/learn/thumb-'+kind+'-432';
+    assert.deepEqual(await service.getPublicResourcePreviewImages(kind,['432','0','../bad']),{'432':expected});
+  }
+  assert.deepEqual(await service.getPublicResourcePreviewImages('video',['432']),{});
   const examId = '0272842b-7e20-446f-a812-387551baaeba';
   assert.deepEqual(await service.getPublicResourcePreviewImages('exam',[examId,'../bad']),{[examId]:'/learn/thumb-exam-'+examId});
 
@@ -93,6 +98,10 @@ async function test() {
     const legacy = await run(prefix+'-exam-12');
     assert.equal(legacy.headers.get('content-type'),'image/jpeg');
   }
+  const before = seen.length;
+  await run('thumb-exam-1');
+  assert.equal(seen.length - before,1);
+  assert.ok(!seen.at(-1).searchParams.get('select').includes('section1:'));
   const thumb = Buffer.from(await (await run('thumb-plan-7')).arrayBuffer());
   assert.deepEqual(original,require('node:fs').readFileSync('public/practice/catalog.jpg'));
   assert.deepEqual(Buffer.from(await (await run('thumb-plan-7')).arrayBuffer()),thumb);
@@ -189,7 +198,7 @@ async function test() {
     assert.equal(url.searchParams.get('is_public'),'eq.true');
     assert.equal(url.searchParams.get('status'),'neq.archived');
     const projection = url.searchParams.get('select');
-    if (projection.startsWith('cover:')) {
+    if (projection.startsWith('section1:') || projection.startsWith('cover:')) {
       for (const field of projection.split(',')) {
         if (field.startsWith('section')) {
           assert.match(field,/^section([0-5]):exam_data->sections->\1->visual_support->>image_data_url$/);
