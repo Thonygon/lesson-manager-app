@@ -1,5 +1,10 @@
 # Classio Streamlit → Expo parity checklist
 
+## Tarjetas web de recursos — 21-12-2026
+
+- [x] Miniatura de lista y portada completa diferenciadas en Expo web (`18695ccff`). Muestra en producción de plan, programa, ficha y presentación. Pruebas locales de visibilidad en las seis categorías.
+- [ ] Comparar tiempo de carga móvil y coste de procesamiento. La reducción de bytes no acredita paridad móvil nativa.
+
 ## Web pública de Expo — 21-12-2026
 
 Alcance web en `0e2fabc98`. Las páginas públicas son una ampliación de Expo. La aceptación de esta entrega no certifica paridad de las aplicaciones móviles ni modifica Streamlit.

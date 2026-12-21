@@ -9,6 +9,10 @@
 | **Paridad Expo–Streamlit** | [Checklist y aceptación](parity/CLASSIO_EXPO_PARITY_CHECKLIST.md) | Qué flujo de Expo reproduce el comportamiento de Streamlit y cuál requiere pruebas o servicio adicional. |
 | **Académica** | [Auditoría TFM](TFM_TECHNICAL_AUDIT.md), con [reproducibilidad ML](TFM_ML_REPRODUCIBILITY.md) | Qué afirmaciones OE1–OE3 están medidas, cuáles son experimentales y cuáles son solo funcionalidad implementada. |
 
+## Verificación de rastreo y rendimiento — 21-12-2026
+
+La [auditoría tecnológica](CLASSIO_TECHNOLOGY_AUDIT.md) incorpora el cuarto mapa de docentes, el recuento corregido de 680 URL, la diferencia entre descubrimiento e indexación y las pruebas de miniaturas de producción en `18695ccff`. Siguen abiertas las verificaciones de indexación y rendimiento móvil.
+
 ## Seguimiento de visibilidad pública — 21-12-2026
 
 Actualización parcial sobre `0e2fabc98`. La [auditoría tecnológica](CLASSIO_TECHNOLOGY_AUDIT.md) registra inventario, controles de acceso, incidencias de diseño, despliegues y pruebas pendientes de indexación y rendimiento. El [registro de paridad](parity/CLASSIO_EXPO_PARITY_CHECKLIST.md) distingue la superficie web pública de los flujos internos. Se conservan las cuatro auditorías y los cortes históricos. Sin reevaluación financiera ni académica.

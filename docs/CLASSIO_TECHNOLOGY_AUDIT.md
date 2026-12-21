@@ -1,5 +1,13 @@
 # Auditoría tecnológica de Classio
 
+## Indexación y miniaturas — 21-12-2026, 05:35 UTC
+
+**Corrección del inventario.** El mapa de docentes añade una URL a las 679 de los otros tres mapas. Son 680 URL únicas. Google informó de 673 descubiertas el 20 de diciembre y Bing de 665 el día 19. Los cuatro mapas se procesaron con éxito en ambos servicios. El informe agregado de Google del día 18 (8 indexadas y 8 excluidas) es anterior al despliegue.
+
+**Inspección.** Ambas portadas están indexadas. Google aceptó solicitudes de rastreo para el catálogo, el perfil docente, el plan de ejemplo y la guía de planificación con IA. La inclusión sigue pendiente. Las dos variantes antiguas de acceso declaran actualmente la canónica /sign-in. La validación sigue abierta. La biblioteca retirada responde 301 al catálogo. No enviar de nuevo las URL antiguas.
+
+**Rendimiento.** [Pruebas de 18695ccff](https://github.com/Thonygon/lesson-manager-app/actions/runs/50735931359) superadas y despliegue verificado. Las 82 tarjetas de planes usan la ruta de miniaturas. Se comprobó la visibilidad antes de entregar la imagen y se probaron respuestas 404, imágenes de reserva y conservación del original. En producción cuatro JPEG pasaron de 3 333 909 a 184 820 bytes en conjunto (−94,5 %). Se mantiene la portada completa en el detalle. La transformación limita tamaño y memoria y conserva el original cuando no procede. No se persisten copias públicas. Quedan por medir CPU, lecturas de origen y latencia móvil. No hay evidencia todavía de una mejora de posicionamiento.
+
 ## Visibilidad y recursos públicos — 21-12-2026
 
 **Producción verificada hasta `0e2fabc98`.** El sitio principal v35 enlaza al [catálogo oficial](https://masterclassio.com/resources/). La ruta antigua `/learn/library` devuelve 301 al catálogo. La [guía por temas](https://app.masterclassio.com/learn/topics) conserva la navegación por idioma, nivel y formato. Las fichas se generan al solicitar la URL a partir del tipo y el identificador. Solo se consultan filas públicas cuyo estado no sea archivado. El buscador y las redes pueden conservar resultados anteriores después de retirar una ficha.
