@@ -1,5 +1,9 @@
 # Auditoría tecnológica de Classio
 
+## 2026-12-21 · Miniaturas de exámenes
+
+Expo fda06c2da. La biblioteca pública omitía la carga de miniaturas de exámenes. Las tarjetas usan ahora la ruta pública de imágenes con validación de publicación y archivo. Para exámenes antiguos se consulta la ilustración de las primeras seis secciones por orden si falta una portada válida. La proyección solo incluye imágenes. Se comprobó el paquete web de producción y las 18 primeras miniaturas de la API pública devolvieron imágenes HTTP 200 sin redirección genérica. Tres rutas que antes redirigían devolvieron JPEG. Sin regenerar contenido.
+
 ## 2026-12-21 · Visor de recursos públicos
 
 La ficha 432 mostraba la clave de tipo encima de la etiqueta traducida. Las vistas de docente y estudiante toman la introducción del resumen o la descripción original. Se excluyen duplicados de tipo, propósito y duración. Se conserva el índice de búsqueda de las tarjetas. Pruebas en expo/scripts/check-library.cjs.
