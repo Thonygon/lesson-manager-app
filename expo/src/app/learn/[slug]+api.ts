@@ -28,7 +28,7 @@ const softwarePages = software.flatMap((group,index) => {
   }));
 });
 
-function page(slug: string, title: string, intro: string, content: string, type = 'LearningResource', lang = 'en', education: Record<string, string> = {}, header = intro, primaryAction = '') {
+function page(slug: string, title: string, intro: string, content: string, type = 'LearningResource', lang = 'en', education: Record<string, string> = {}, header = intro, primaryAction = '', recommendations?: Promise<string>) {
   const variants = guideRoutes.find(item => item.slug === slug)?.variants ?? tutoring.find(item => item.slug === slug)?.variants ?? softwarePages.find(item => item.slug === slug)?.variants;
   const alternates = variants ? Object.entries(variants).map(([code,path]) =>
     '<link rel="alternate" hreflang="'+code+'" href="'+origin+'/learn/'+path+'">').join('') : '';
@@ -51,7 +51,7 @@ function page(slug: string, title: string, intro: string, content: string, type 
   const art = softwarePages.some(item => item.slug === slug) ? '' :
     `<img data-cover src="${picture}" width="1448" height="1086" alt="" fetchpriority="high">`;
   const desc = escapeHtml(intro);
-  return new Response(`<!doctype html><html lang="${lang}"><head><meta charset="utf-8">
+  const html = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${searchTitle} | Master Classio</title><meta name="description" content="${desc}">
 ${alternates}<link rel="canonical" href="${url}"><link rel="icon" href="/practice/classio-icon-small.png"><script src="/practice/theme.js?v=38"></script>${shell.head}
@@ -62,8 +62,21 @@ ${alternates}<link rel="canonical" href="${url}"><link rel="icon" href="/practic
 <script type="application/ld+json">${json}</script></head>
 <body>${shell.header}
 <main><header class="${art ? 'hero' : ''}"><div><a class="kicker" href="https://masterclassio.com/resources/">${education.learningResourceType ? escapeHtml(education.learningResourceType) : tutoring.some(item => item.slug === slug) ? teachers : variants ? category : resources}</a><h1 dir="auto">${heading}</h1><p dir="auto">${escapeHtml(header)}</p><div class="share screen" data-share="${share}" data-done="${done}" data-copy="${copy}">${primaryAction}</div></div>${art}</header>${content}</main>
-${shell.footer}</body></html>`,
-    { headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' } });
+${shell.footer}</body></html>`;
+  const options = { headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' } };
+  if (!recommendations) return new Response(html,options);
+  // Flush the hero and core lesson before waiting for optional links.
+  const [first,last] = html.split('<!--recommendations-->');
+  const encoder = new TextEncoder();
+  return new Response(new ReadableStream<Uint8Array>({
+    start(controller) { controller.enqueue(encoder.encode(first)); },
+    async pull(controller) {
+      const links = await recommendations.catch(() => '');
+      if (controller.desiredSize === null || controller.desiredSize === 0) return;
+      controller.enqueue(encoder.encode(links + last));
+      controller.close();
+    },
+  }),options);
 }
 
 // Exams use the same server-only access as public-exams. Never query payload or identity columns.
@@ -124,6 +137,21 @@ const imageFields: Record<Kind,string> = {
   video:'thumbnail_url,video_id',
 };
 
+// Per warm worker, at most 4 MiB of resized JPEGs. Never cache access decisions.
+const previews = new Map<string, Buffer>();
+async function preview(bytes: Buffer) {
+  if (bytes.length < 48000 || bytes.length > 2200000) return bytes;
+  const hash = Buffer.from(await crypto.subtle.digest('SHA-256',new Uint8Array(bytes))).toString('hex');
+  const hit = previews.get(hash);
+  if (hit) previews.delete(hash);
+  const output = hit ?? cardThumbnail(bytes);
+  if (output !== bytes && output.length <= 131072) {
+    if (previews.size >= 32) previews.delete(previews.keys().next().value!);
+    previews.set(hash,output);
+  }
+  return output;
+}
+
 async function resourceImage(slug: string, card = false) {
   const separator = slug.indexOf('-');
   const kind = slug.slice(0,separator) as Kind;
@@ -150,7 +178,7 @@ async function resourceImage(slug: string, card = false) {
       const mime = bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255 ? 'jpeg'
         : bytes.toString('hex',0,8) === '89504e470d0a1a0a' ? 'png'
         : bytes.toString('ascii',0,4) === 'RIFF' && bytes.toString('ascii',8,12) === 'WEBP' ? 'webp' : '';
-      if (mime === prefix[1]) return new Response(new Uint8Array(card && mime === 'jpeg' ? cardThumbnail(bytes) : bytes),{headers:{...headers,'Content-Type':'image/'+mime}});
+      if (mime === prefix[1]) return new Response(new Uint8Array(card && mime === 'jpeg' ? await preview(bytes) : bytes),{headers:{...headers,'Content-Type':'image/'+mime}});
     }
   } catch {
     // Keep the page usable if the cover store is unavailable.
@@ -283,6 +311,10 @@ const workshops: Record<string, [string,string,string]> = {
   'english-a2': ['Arrange a new meeting time','I can’t meet at four. Are you free at six instead?','Suggest another time and give a reason. Swap roles and confirm the final time and place in a short message.'],
   'english-b1': ['Tell a travel story','While I was waiting for the train, I realised my bag was missing.','Add two events and an ending. Ask a listener to retell the events in order and check where the bag ended up.'],
   'english-b2': ['Weigh a proposal','Although a four-day week could cut commuting costs, longer shifts might make childcare harder.','Present one benefit and one drawback of flexible hours. Propose a compromise and respond to an objection with a concrete example.'],
+  'english-c1': ['Challenge a claim tactfully','The survey suggests a shift, although the sample may be too small to generalise.','Rewrite the finding for a research brief and then for a team meeting. Underline the words that show how certain you are.'],
+  'english-c2': ['Read between the lines','We could try another meeting, if the last three have left anything undecided.','Explain the implied criticism. Write a diplomatic reply that acknowledges it and proposes a decision without another meeting.'],
+  'spanish-c1': ['Report a disputed finding','Según el informe, la medida habría reducido el tráfico, aunque faltan datos de varios barrios.','Explain what the conditional conveys. Rewrite the claim for a headline and a neighbourhood meeting while preserving the uncertainty.'],
+  'spanish-c2': ['Translate irony across registers','Menos mal que era una reunión breve, porque ya casi es mañana.','Explain the contrast between the literal wording and the speaker’s intention. Rephrase the complaint for the minutes and for a close colleague.'],
   'spanish-a1': ['Order a snack','Hola, quiero un bocadillo y un agua, por favor. ¿Cuánto es?','Change the food and drink. Take turns being the customer and the server, then write the price you heard.'],
   'spanish-a2': ['Describe yesterday','Ayer salí de casa a las ocho y llegué tarde al trabajo.','Change the times and destination. Ask your partner “¿Qué pasó?” and add a reason using “porque”.'],
   'spanish-b1': ['Give advice to a friend','Si estás buscando piso, te recomiendo que visites el barrio por la noche.','Suggest two things to check before renting. Explain each suggestion and ask which matters more to your partner.'],
@@ -357,10 +389,10 @@ export async function GET(request: Request) {
       '<a class="action" href="https://masterclassio.com/resources/">Browse all resources</a><section><h2>English practice</h2><div class="tiles">'+workshopLinks('english')+'</div></section><section><h2>Spanish practice</h2><div class="tiles">'+workshopLinks('spanish')+'</div></section><section><h2>By subject and CEFR level</h2><nav>'+collectionLinks+'</nav></section><section><h2>Public materials</h2><nav>'+keys.map(kind => link(kind,kinds[kind][1])).join('')+'</nav></section><section><h2>Teacher tools</h2><nav>'+software.map(group => link(group.en[0],group.en[1])).join('')+'</nav><div class="tiles">'+guideLinks+'</div><p>'+link(translations.es['ai-lesson-planner'][0],'Herramientas en español')+' · '+link(translations.tr['ai-lesson-planner'][0],'Türkçe araçlar')+'</p></section><aside><h2>Private lessons in Istanbul</h2><nav>'+lessonLinks+'</nav></aside>', 'CollectionPage');
     if (Object.hasOwn(collections,slug) || Object.hasOwn(workshops,slug)) {
       const [subject,level] = slug.split('-');
-      const [title,intro] = level
-        ? [workshopTitle(slug), collections[level as keyof typeof collections][1]]
-        : collections[slug as keyof typeof collections];
       const [activity,example,prompt] = workshops[slug] || [];
+      const [title,intro] = level
+        ? [workshopTitle(slug), activity+'. '+prompt]
+        : collections[slug as keyof typeof collections];
       const start = level
         ? '<section><h2>'+activity+'</h2><strong lang="'+(subject === 'english' ? 'en' : 'es')+'">'+example+'</strong><p>'+prompt+'</p></section>'
         : '<nav>'+workshopLinks(slug)+'</nav>';
@@ -373,13 +405,13 @@ export async function GET(request: Request) {
       const lesson = tutoring.find(item => item.lang === 'en' && item.slug === 'private-'+subject+'-lessons-istanbul');
       const help = '<nav><a href="https://masterclassio.com/education/">Find a teacher</a>'+
         (lesson ? link(lesson.slug,lesson.title) : '')+'</nav>';
-      return page(slug,title,intro,start+filterBox+groups.join('')+help+'<aside><nav>'+collectionLinks+'</nav></aside>','CollectionPage');
+      return page(slug,title,intro,start+filterBox+groups.join('')+help+'<aside><nav>'+collectionLinks+'</nav></aside>','CollectionPage','en',{},level ? collections[level as keyof typeof collections][1] : intro);
     }
     if (Object.hasOwn(kinds,slug)) {
       const kind = slug as Kind;
       const items = await directory(kind,false);
       return page(slug,kinds[kind][1]+' library','Choose a public resource to preview it and open it in Master Classio.',
-        filterBox+'<section><ul>'+items.map(item => resourceCard(kind,item)).join('')+'</ul></section>', 'CollectionPage');
+        '<nav>'+link('topics','Browse by subject and level')+'</nav>'+filterBox+'<section><ul>'+items.map(item => resourceCard(kind,item)).join('')+'</ul></section>', 'CollectionPage');
     }
     const split = slug.indexOf('-');
     const kind = slug.slice(0,split) as Kind;
@@ -428,12 +460,12 @@ export async function GET(request: Request) {
     }[kind];
     const excerpt = labelText+' on '+topic.replace(/[.!?]+$/,'')+'. '+purpose;
     const intro = excerpt.length <= 160 ? excerpt : excerpt.slice(0,160).replace(/\s+\S*$/,'')+'…';
-    const more = await relatedMaterials(kind,id,subject,level,title,topic);
+    const more = relatedMaterials(kind,id,subject,level,title,topic);
     const summary = facts.map(x => '<p dir="auto">'+escapeHtml(x)+'</p>').join('');
     const lesson = tutoring.find(item => item.lang === 'en' && item.slug === 'private-'+subject.toLowerCase()+'-lessons-istanbul');
     const support = '<section><h2>Practise with a teacher</h2><nav><a href="https://masterclassio.com/education/">Find a teacher</a>'+
       (lesson ? link(lesson.slug,lesson.title) : '')+'</nav></section>';
-    return page(slug,title,intro,`${summary ? '<section><h2>'+label+' overview</h2>'+summary+'</section>' : ''}<aside><h2>${activity}</h2><p>${task}</p></aside><section><h2>Teaching tip</h2>${tip}</section>${more}<nav>${combined}${related}${link(kind,'Browse similar materials')}${tool}</nav>${support}`, 'LearningResource', 'en', { learningResourceType: label, ...(subject ? { teaches: subject.replace(/^./,c => c.toUpperCase()) } : {}), ...(level ? { educationalLevel: level } : {}), about: topic }, info, `<a class="action" href="/?resourceKind=${kind}&amp;resourceId=${id}">Open this resource in Master Classio</a>`);
+    return page(slug,title,intro,`${summary ? '<section><h2>'+label+' overview</h2>'+summary+'</section>' : ''}<aside><h2>${activity}</h2><p>${task}</p></aside><section><h2>Teaching tip</h2>${tip}</section><!--recommendations--><nav>${combined}${related}${link(kind,'Browse similar materials')}${tool}</nav>${support}`, 'LearningResource', 'en', { learningResourceType: label, ...(subject ? { teaches: subject.replace(/^./,c => c.toUpperCase()) } : {}), ...(level ? { educationalLevel: level } : {}), about: topic }, info, `<a class="action" href="/?resourceKind=${kind}&amp;resourceId=${id}">Open this resource in Master Classio</a>`,more);
   } catch {
     return new Response('Temporarily unavailable', { status: 503, headers: { ...headers,'Retry-After':'60' } });
   }

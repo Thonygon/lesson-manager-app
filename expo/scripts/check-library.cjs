@@ -7,6 +7,7 @@ Object.assign(process.env, {
   SUPABASE_SECRET_KEY: 'server',
 });
 const seen = [];
+let releasePeers, withdrawn = false;
 global.fetch = async input => {
   const url = new URL(input.url || input);
   seen.push(url);
@@ -16,9 +17,11 @@ global.fetch = async input => {
     assert.equal(url.searchParams.get('limit'),'12');
     assert.equal(url.searchParams.get('subject'),'eq.english');
     assert.equal(url.searchParams.get('level') || url.searchParams.get('level_or_band'),'eq.A2');
+    if (id === 'neq.9') await new Promise(resolve => { releasePeers = resolve; });
     if (id === 'neq.8') return Response.json({}, {status:503});
     return Response.json([{id:1,title:'Same resource'},{id:20,title:'City walks'},{id:21,title:'Travel & food <quiz>'},{id:22,title:'City walks'},{id:'bad',title:'Wrong id'}]);
   }
+  if (withdrawn && id === 'eq.7') return Response.json([]);
   if (id === 'eq.2') return Response.json([]);
   if (id === 'eq.3') return Response.json({}, {status:403});
   const projection = url.searchParams.get('select');
@@ -70,6 +73,7 @@ async function test() {
   const original = Buffer.from(await (await run('cover-plan-7')).arrayBuffer());
   const thumb = Buffer.from(await (await run('thumb-plan-7')).arrayBuffer());
   assert.deepEqual(original,require('node:fs').readFileSync('public/practice/catalog.jpg'));
+  assert.deepEqual(Buffer.from(await (await run('thumb-plan-7')).arrayBuffer()),thumb);
   assert.ok(thumb.length < original.length);
   assert.equal(require('jpeg-js').decode(thumb).width,480);
   const linked = await (await run('plan-1')).text();
@@ -89,7 +93,7 @@ async function test() {
     assert.ok(content.includes('data-theme-toggle') && content.includes('classio-icon-small.png') && content.includes('https://masterclassio.com/resources/'));
   }
   for (const subject of ['english','spanish']) {
-    for (const level of ['a1','a2','b1','b2']) {
+    for (const level of ['a1','a2','b1','b2','c1','c2']) {
       const slug = subject+'-'+level;
       assert.ok(xml.includes('/learn/'+slug+'</loc>') && library.includes('/learn/'+slug+'"'));
       const page = await (await run(slug)).text();
@@ -147,6 +151,16 @@ async function test() {
   assert.equal((await run('cover-worksheet-5')).headers.get('content-type'),'image/jpeg');
   assert.equal((await run('cover-worksheet-0')).status,404);
   assert.ok(cards.includes('src="/learn/thumb-worksheet-1"') && cards.includes('class="site-footer"') && cards.includes('live-background.js'));
+  withdrawn = true;
+  assert.equal((await run('thumb-plan-7')).status,404);
+  const reader = (await run('worksheet-9')).body.getReader();
+  const first = Buffer.from((await reader.read()).value).toString();
+  assert.ok(first.includes('Teaching tip') && !first.includes('City walks'));
+  await new Promise(resolve => setImmediate(resolve));
+  releasePeers();
+  const last = Buffer.from((await reader.read()).value).toString();
+  assert.ok(last.includes('City walks') && last.endsWith('</html>'));
+  assert.ok((await reader.read()).done);
   for (const url of seen) {
     assert.equal(url.searchParams.get('is_public'),'eq.true');
     assert.equal(url.searchParams.get('status'),'neq.archived');
