@@ -1,5 +1,16 @@
 # Classio Streamlit → Expo parity checklist
 
+## Web pública de Expo — 21-12-2026
+
+Alcance web en `0e2fabc98`. Las páginas públicas son una ampliación de Expo. La aceptación de esta entrega no certifica paridad de las aplicaciones móviles ni modifica Streamlit.
+
+- [x] Acceso a la ficha desde el catálogo de aprendizaje y enlace al recurso por tipo e identificador. Pruebas con seis categorías.
+- [x] Plantilla compartida, etiquetas legibles, selección de portadas y reserva genérica. Verificación visual de un plan y de la retirada de enlaces redundantes en el explorador.
+- [x] Filtros por materia, nivel y formato, restauración de selección compartida sin texto libre y reinicio.
+- [ ] Verificar con una ficha de prueba la publicación, sustitución de imagen y retirada en un navegador móvil. Repetir con tema claro y oscuro.
+
+Evidencia y limitaciones en la [auditoría tecnológica](../CLASSIO_TECHNOLOGY_AUDIT.md).
+
 **Corte de código para lanzamiento oficial, 27-11-2026:** Streamlit sigue como prototipo; la paridad exhaustiva de maquetación PDF/Word y el laboratorio Python de experimentos/informes no bloquean la oferta Expo si no se anuncian como funciones disponibles. Los controles compartidos que sí afectan a usuarios —aceptación por rol/idioma, Help, suspensión, cuota de IA, generación oral, asignaciones y libro docente— están implementados según los cortes posteriores y sus migraciones documentadas. Las casillas históricas de abajo no reabren por sí solas código ya publicado. El registro único mantiene los pendientes reales de código; esta revisión no realizó pruebas con usuarios.
 
 **Corte de reauditoría 06-11-2026:** los apartados por fecha siguientes conservan evidencia histórica; el estado vigente de preparación para testers está en la [puerta beta](../AUDITORIAS_ESTADO_2026-10-22.md#puerta-de-lanzamiento-beta-con-testers-reales--06-11-2026). La publicación legal EN/ES/TR, la aceptación versionada y el centro de ayuda de Expo ya no son brechas de creación. La red escolar ahora abre los sitios según el titular. Override y ocultar/restaurar recomendaciones tienen aceptación beta; imagen con saldo y una descarga ilustrada centrada también tienen evidencia viva. Siguen por reensayar aceptación/salida legal, Help desde Developer, exámenes asignados completos, duplicados/archivo, notificación de revisión, misión vacía, descargas PDF/Word de varios formatos y recorridos web/móvil. Como **trabajo de código de paridad** permanece la matriz comparativa exhaustiva de documentos Python–Expo y el ciclo autenticado y persistente de experimentos/informes Python; no se bloquea una beta gratuita que no prometa ese laboratorio. El orden idéntico de ranking Python/Expo sigue sin prueba con la misma cuenta y datos.

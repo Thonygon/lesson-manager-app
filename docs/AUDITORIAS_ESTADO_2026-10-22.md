@@ -9,6 +9,10 @@
 | **Paridad Expo–Streamlit** | [Checklist y aceptación](parity/CLASSIO_EXPO_PARITY_CHECKLIST.md) | Qué flujo de Expo reproduce el comportamiento de Streamlit y cuál requiere pruebas o servicio adicional. |
 | **Académica** | [Auditoría TFM](TFM_TECHNICAL_AUDIT.md), con [reproducibilidad ML](TFM_ML_REPRODUCIBILITY.md) | Qué afirmaciones OE1–OE3 están medidas, cuáles son experimentales y cuáles son solo funcionalidad implementada. |
 
+## Seguimiento de visibilidad pública — 21-12-2026
+
+Actualización parcial sobre `0e2fabc98`. La [auditoría tecnológica](CLASSIO_TECHNOLOGY_AUDIT.md) registra inventario, controles de acceso, incidencias de diseño, despliegues y pruebas pendientes de indexación y rendimiento. El [registro de paridad](parity/CLASSIO_EXPO_PARITY_CHECKLIST.md) distingue la superficie web pública de los flujos internos. Se conservan las cuatro auditorías y los cortes históricos. Sin reevaluación financiera ni académica.
+
 ## Incidente y prevención de Disk I/O — 18-12-2026
 
 Supabase avisó de consumo del presupuesto de Disk I/O. Hubo timeouts del monitor y de lecturas públicas. La actualización de Nano a Micro recuperó ambos recorridos. El corte de rendimiento encontró recuentos Admin que seleccionaban filas completas de recursos, incluidas tablas con contenido voluminoso. La corrección acota esas consultas y conserva los totales exactos. La equivalencia de recuentos se comprobó en vivo con lecturas de solo lectura. La corrección se publicó en Expo Hosting. Quedan pendientes una comprobación con cuenta Admin y una semana de medición en Micro. [Evidencia del incidente y plan de prevención](CLASSIO_TECHNOLOGY_AUDIT.md#incidente-de-disk-io-de-supabase--18-12-2026).
