@@ -1,5 +1,13 @@
 # Classio Streamlit → Expo parity checklist
 
+## 2026-12-21 · Visibilidad pública
+
+Sites v37 y Expo 373b68dd8 en producción. Se verificaron títulos de inicio y acceso, ItemList del directorio, ProfilePage y BreadcrumbList del docente, y dos enlaces A1 relacionados. La consulta «classio» registró 166 impresiones sin clics del 22 de noviembre al 19 de diciembre. Revisar CTR y posición por página el 16 de enero.
+
+Product Hunt se lanzó hoy. AlternativeTo y EdTechDir siguen pendientes según la última consulta. Sin compras.
+
+A 390 × 844 la biblioteca y la lección caben sin desplazamiento horizontal. Medianas de tres descargas con agente móvil en escritorio antes y después del despliegue, biblioteca 155 → 239 ms y lección 250 → 693 ms. Repetir en condiciones comparables y aislar la consulta opcional. Miniatura de 47 441 bytes frente a 843 459 del original. CPU local mediana de 142 frente a 11 ms sin base de datos. Expo mostró unas 12 mil solicitudes y cero fallos con muestreo del 94,86 % en siete días. Coste facturado sin confirmar.
+
 ## Tarjetas web de recursos — 21-12-2026
 
 - [x] Miniatura de lista y portada completa diferenciadas en Expo web (`18695ccff`). Muestra en producción de plan, programa, ficha y presentación. Pruebas locales de visibilidad en las seis categorías.
