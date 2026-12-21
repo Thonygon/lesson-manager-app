@@ -1,5 +1,20 @@
 # Auditoría tecnológica de Classio
 
+## 2026-12-21 · Imágenes de las cinco categorías públicas
+
+Expo f240b1b81. Las tarjetas públicas usan miniaturas por tipo e ID. Acceso privado autenticado sin cambios. Se evitan cruces de ID entre tipos y se difiere la lectura de ilustraciones de las secciones 2–6 del examen. Se actualizó la prueba de acceso del estudiante al límite de 300 ya existente.
+
+Prueba puntual con Node, seis descargas simultáneas, sin medir pintura en navegador. Tiempos en segundos. El lote original entrega todas las imágenes juntas. Las miniaturas se reciben progresivamente.
+
+| Tipo | Número | Lote original | Primera miniatura | Última miniatura |
+|---|---:|---:|---:|---:|
+| Fichas | 18 | 3,07 | 0,72 | 3,19 |
+| Planes | 18 | 4,20 | 0,67 | 3,35 |
+| Programas | 10 | 3,33 | 0,71 | 1,86 |
+| Orales | 13 | 4,25 | 0,69 | 2,21 |
+
+En fichas se compararon 18,84 MB de JSON sin comprimir con 0,78 MB de JPEG. Tras publicar, los mismos 18 exámenes pasaron de 4,96 s a 3,50 s con idéntico tamaño total. Se verificaron 30 respuestas de imagen sin redirección. La caché y la red pueden variar. Faltan mediciones de renderizado en dispositivos reales y de CPU facturada.
+
 ## 2026-12-21 · Miniaturas de exámenes
 
 Expo fda06c2da. La biblioteca pública omitía la carga de miniaturas de exámenes. Las tarjetas usan ahora la ruta pública de imágenes con validación de publicación y archivo. Para exámenes antiguos se consulta la ilustración de las primeras seis secciones por orden si falta una portada válida. La proyección solo incluye imágenes. Se comprobó el paquete web de producción y las 18 primeras miniaturas de la API pública devolvieron imágenes HTTP 200 sin redirección genérica. Tres rutas que antes redirigían devolvieron JPEG. Sin regenerar contenido.
