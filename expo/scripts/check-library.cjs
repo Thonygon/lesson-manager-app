@@ -15,6 +15,7 @@ global.fetch = async input => {
   if (id === 'eq.3') return Response.json({}, {status:403});
   const projection = url.searchParams.get('select');
   if (projection.startsWith('cover:') || projection.startsWith('thumbnail_url')) {
+    if (id === 'eq.7') return Response.json([{cover:'data:image/jpeg;base64,'+require('node:fs').readFileSync('public/practice/catalog.jpg').toString('base64')}]);
     if (id === 'eq.4') return Response.json([{cover:'data:image/svg+xml;base64,PHN2Zz4=',thumbnail_url:'https://example.invalid/private'}]);
     if (id === 'eq.5') return Response.json([{visual:'data:image/jpeg;base64,/9j/AA=='}]);
     return Response.json([{cover:'data:image/jpeg;base64,/9j/AA==',video_id:'abcdefghijkl'.slice(0,11)}]);
@@ -58,13 +59,18 @@ async function test() {
     const html = await (await run('plan-'+id)).text();
     assert.ok(html.includes(label) && !/discussion_exploration|review_topic/.test(html));
   }
+  const original = Buffer.from(await (await run('cover-plan-7')).arrayBuffer());
+  const thumb = Buffer.from(await (await run('thumb-plan-7')).arrayBuffer());
+  assert.deepEqual(original,require('node:fs').readFileSync('public/practice/catalog.jpg'));
+  assert.ok(thumb.length < original.length);
+  assert.equal(require('jpeg-js').decode(thumb).width,480);
   const cards = await (await run('worksheet')).text();
   assert.ok(cards.includes('data-format="Worksheet" data-subject="English" data-level="A2"'));
   assert.ok(cards.includes('class="facets"') && !cards.includes('<script>alert'));
   const library = await (await run('topics')).text();
   for (const route of ['topics','english-a2','worksheet-1','teacher-planning-software','ai-lesson-planner']) {
     const content = await (await run(route)).text();
-    assert.ok(content.includes('data-theme-toggle') && content.includes('classio-icon.png') && content.includes('https://masterclassio.com/resources/'));
+    assert.ok(content.includes('data-theme-toggle') && content.includes('classio-icon-small.png') && content.includes('https://masterclassio.com/resources/'));
   }
   for (const subject of ['english','spanish']) {
     for (const level of ['a1','a2','b1','b2']) {
@@ -114,15 +120,17 @@ async function test() {
   assert.equal((await run('worksheet-2')).status,404);
   assert.equal((await run('worksheet-3')).status,503);
   for (const kind of ['program','plan','worksheet','oral_presentation','exam','video']) {
+    assert.equal((await run('thumb-'+kind+'-2')).status,404);
+    assert.equal((await run('thumb-'+kind+'-4')).headers.get('location'),'https://app.masterclassio.com/practice/catalog-card.jpg');
     const art = await run('cover-'+kind+'-1');
     if (kind === 'video') assert.equal(art.headers.get('location'),'https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg');
     else assert.equal(art.headers.get('content-type'),'image/jpeg');
     assert.equal((await run('cover-'+kind+'-2')).status,404);
-    assert.equal((await run('cover-'+kind+'-4')).headers.get('location'),'https://app.masterclassio.com/practice/useme5.png');
+    assert.equal((await run('cover-'+kind+'-4')).headers.get('location'),'https://app.masterclassio.com/practice/catalog.jpg');
   }
   assert.equal((await run('cover-worksheet-5')).headers.get('content-type'),'image/jpeg');
   assert.equal((await run('cover-worksheet-0')).status,404);
-  assert.ok(cards.includes('src="/learn/cover-worksheet-1"') && cards.includes('class="site-footer"') && cards.includes('live-background.js'));
+  assert.ok(cards.includes('src="/learn/thumb-worksheet-1"') && cards.includes('class="site-footer"') && cards.includes('live-background.js'));
   for (const url of seen) {
     assert.equal(url.searchParams.get('is_public'),'eq.true');
     assert.equal(url.searchParams.get('status'),'neq.archived');

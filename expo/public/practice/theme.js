@@ -7,7 +7,7 @@
     const img = event.target;
     if (img instanceof HTMLImageElement && img.hasAttribute('data-cover')) {
       img.removeAttribute('data-cover');
-      img.src = '/practice/useme5.png';
+      img.src = img.loading === 'lazy' ? '/practice/catalog-card.jpg' : '/practice/catalog.jpg';
     }
   }, true);
 })();

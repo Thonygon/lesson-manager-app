@@ -1,3 +1,4 @@
+import { cardThumbnail } from '../../server/card-thumbnail';
 import { lessonPurposeOption } from '../../lib/lesson-purpose';
 import shell from '../../lib/public-shell.json';
 import { createClient } from '@supabase/supabase-js';
@@ -46,14 +47,14 @@ function page(slug: string, title: string, intro: string, content: string, type 
     es:['Buscar profesor','Recursos','Guía docente'],
     tr:['Öğretmen bul','Materyaller','Öğretmen rehberi'],
   }[lang as 'en'|'es'|'tr'];
-  const picture = primaryAction ? '/learn/cover-'+slug : '/practice/useme5.png';
+  const picture = primaryAction ? '/learn/cover-'+slug : '/practice/catalog.jpg';
   const art = softwarePages.some(item => item.slug === slug) ? '' :
     `<img data-cover src="${picture}" width="1448" height="1086" alt="" fetchpriority="high">`;
   const desc = escapeHtml(intro);
   return new Response(`<!doctype html><html lang="${lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${searchTitle} | Master Classio</title><meta name="description" content="${desc}">
-${alternates}<link rel="canonical" href="${url}"><link rel="icon" href="/practice/classio-icon.png"><script src="/practice/theme.js?v=38"></script>${shell.head}
+${alternates}<link rel="canonical" href="${url}"><link rel="icon" href="/practice/classio-icon-small.png"><script src="/practice/theme.js?v=38"></script>${shell.head}
 <meta property="og:title" content="${searchTitle}"><meta property="og:description" content="${desc}"><meta property="og:url" content="${url}">
 <meta property="og:site_name" content="Master Classio"><meta property="og:type" content="website">
 <meta property="og:image" content="${origin}${picture}"><meta property="og:image:alt" content="Master Classio">
@@ -96,12 +97,12 @@ const imageFields: Record<Kind,string> = {
   video:'thumbnail_url,video_id',
 };
 
-async function resourceImage(slug: string) {
+async function resourceImage(slug: string, card = false) {
   const separator = slug.indexOf('-');
   const kind = slug.slice(0,separator) as Kind;
   const id = slug.slice(separator+1);
   if (separator < 1 || !Object.hasOwn(kinds,kind) || !validId.test(id)) return missing();
-  const fallback = () => new Response(null, {status:302,headers:{...headers,Location:origin+'/practice/useme5.png'}});
+  const fallback = () => new Response(null, {status:302,headers:{...headers,Location:origin+(card ? '/practice/catalog-card.jpg' : '/practice/catalog.jpg')}});
   try {
     const [row] = await rows(kind,id,0,false,true);
     if (!row) return missing();
@@ -122,7 +123,7 @@ async function resourceImage(slug: string) {
       const mime = bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255 ? 'jpeg'
         : bytes.toString('hex',0,8) === '89504e470d0a1a0a' ? 'png'
         : bytes.toString('ascii',0,4) === 'RIFF' && bytes.toString('ascii',8,12) === 'WEBP' ? 'webp' : '';
-      if (mime === prefix[1]) return new Response(new Uint8Array(bytes),{headers:{...headers,'Content-Type':'image/'+mime}});
+      if (mime === prefix[1]) return new Response(new Uint8Array(card && mime === 'jpeg' ? cardThumbnail(bytes) : bytes),{headers:{...headers,'Content-Type':'image/'+mime}});
     }
   } catch {
     // Keep the page usable if the cover store is unavailable.
@@ -145,7 +146,7 @@ function resourceCard(kind: Kind, item: {slug:string;title:string;subject:string
   const level = escapeHtml(item.level.toUpperCase());
   return `<li data-format="${label}" data-subject="${subject}" data-level="${level}">
     <a href="/learn/${item.slug}">
-      <img data-cover loading="lazy" decoding="async" src="/learn/cover-${item.slug}" alt="" width="320" height="180">
+      <img data-cover loading="lazy" decoding="async" src="/learn/thumb-${item.slug}" alt="" width="320" height="180">
       <small><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${symbols[kind]}"/></svg>${label}</small>
       <bdi>${escapeHtml(item.title)}</bdi>
       <span class="card-meta">${[subject,level].filter(Boolean).join(' · ')}</span>
@@ -272,6 +273,7 @@ const collectionLinks = Object.entries(collections).map(([key,[title]]) => link(
 
 export async function GET(request: Request) {
   const slug = new URL(request.url).pathname.split('/').pop() || '';
+  if (slug.startsWith('thumb-')) return resourceImage(slug.slice(6),true);
   if (slug.startsWith('cover-')) return resourceImage(slug.slice(6));
   if (slug === 'library') return Response.redirect('https://masterclassio.com/resources/', 301);
   const toolPage = softwarePages.find(item => item.slug === slug);
