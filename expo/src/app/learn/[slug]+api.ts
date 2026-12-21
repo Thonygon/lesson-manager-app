@@ -1,3 +1,5 @@
+import { lessonPurposeOption } from '../../lib/lesson-purpose';
+import shell from '../../lib/public-shell.json';
 import { createClient } from '@supabase/supabase-js';
 const origin = 'https://app.masterclassio.com';
 const kinds = {
@@ -39,36 +41,32 @@ function page(slug: string, title: string, intro: string, content: string, type 
     : lang === 'tr' ? ['Paylaş','Bağlantı kopyalandı','Bağlantıyı kopyala']
     : ['Share','Link copied','Copy link'];
   const searchTitle = heading + (context ? ' – '+escapeHtml(context) : '');
-  const [teachers,resources,dark,signin,topics,category] = {
-    en:['Find a teacher','Resources','Dark mode','Sign in','Study by topic','Teaching guide'],
-    es:['Buscar profesor','Recursos','Modo oscuro','Iniciar sesión','Explorar por tema','Guía docente'],
-    tr:['Öğretmen bul','Materyaller','Koyu mod','Giriş yap','Konuya göre çalış','Öğretmen rehberi'],
+  const [teachers,resources,category] = {
+    en:['Find a teacher','Resources','Teaching guide'],
+    es:['Buscar profesor','Recursos','Guía docente'],
+    tr:['Öğretmen bul','Materyaller','Öğretmen rehberi'],
   }[lang as 'en'|'es'|'tr'];
+  const picture = primaryAction ? '/learn/cover-'+slug : '/practice/useme5.png';
   const art = softwarePages.some(item => item.slug === slug) ? '' :
-    '<img src="/practice/useme5.png" width="1448" height="1086" alt="" fetchpriority="high">';
+    `<img data-cover src="${picture}" width="1448" height="1086" alt="" fetchpriority="high">`;
   const desc = escapeHtml(intro);
   return new Response(`<!doctype html><html lang="${lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${searchTitle} | Master Classio</title><meta name="description" content="${desc}">
-${alternates}<link rel="canonical" href="${url}"><link rel="icon" href="/practice/classio-icon.png"><script src="/practice/theme.js"></script><link rel="stylesheet" href="/practice/lesson.css?v=37">
+${alternates}<link rel="canonical" href="${url}"><link rel="icon" href="/practice/classio-icon.png"><script src="/practice/theme.js?v=38"></script>${shell.head}
 <meta property="og:title" content="${searchTitle}"><meta property="og:description" content="${desc}"><meta property="og:url" content="${url}">
 <meta property="og:site_name" content="Master Classio"><meta property="og:type" content="website">
-<meta property="og:image" content="${origin}/logo_classio_light.png"><meta property="og:image:alt" content="Classio">
+<meta property="og:image" content="${origin}${picture}"><meta property="og:image:alt" content="Master Classio">
 <script defer src="/practice/share.js?v=37"></script>
 <script type="application/ld+json">${json}</script></head>
-<body><nav><div class="bar">
-<a class="brand" href="https://masterclassio.com/"><img src="/practice/classio-icon.png" alt="" width="40" height="40"><span><strong>Master</strong> Classio</span></a>
-<a class="directory" href="https://masterclassio.com/education/">${teachers}</a>
-<a class="directory" href="https://masterclassio.com/resources/">${resources}</a>
-<button hidden type="button" data-theme-toggle aria-label="${dark}"></button>
-<a class="signin" href="/sign-in">${signin}</a></div></nav>
+<body>${shell.header}
 <main><header class="${art ? 'hero' : ''}"><div><a class="kicker" href="https://masterclassio.com/resources/">${education.learningResourceType ? escapeHtml(education.learningResourceType) : tutoring.some(item => item.slug === slug) ? teachers : variants ? category : resources}</a><h1 dir="auto">${heading}</h1><p dir="auto">${escapeHtml(header)}</p><div class="share screen" data-share="${share}" data-done="${done}" data-copy="${copy}">${primaryAction}</div></div>${art}</header>${content}</main>
-<footer><a href="https://masterclassio.com/">Master Classio</a><a href="/learn/topics">${topics}</a><a href="https://masterclassio.com/resources/">${resources}</a></footer></body></html>`,
+${shell.footer}</body></html>`,
     { headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' } });
 }
 
 // Exams use the same server-only access as public-exams. Never query payload or identity columns.
-async function rows(kind: Kind, id?: string, offset = 0, idsOnly = false) {
+async function rows(kind: Kind, id?: string, offset = 0, idsOnly = false, artwork = false) {
   const base = process.env.SUPABASE_URL || process.env.EXPO_PUBLIC_SUPABASE_URL;
   const key = kind === 'exam' ? process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
     : process.env.SUPABASE_ANON_KEY || process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -79,12 +77,57 @@ async function rows(kind: Kind, id?: string, offset = 0, idsOnly = false) {
   if (id && kind === 'exam') fields.push('exercise_types');
   if (id) fields.push('learner_stage', extra, ...(kind === 'program' ? [] : ['topic']));
   const client = createClient(base, key, { auth: { persistSession: false, autoRefreshToken: false } });
-  const query = client.from(table).select(idsOnly ? 'id' : fields.join(','))
+  const projection = artwork ? imageFields[kind] : idsOnly ? 'id' : fields.join(',');
+  const query = client.from(table).select(projection)
     .eq('is_public', true).neq('status','archived').order('id');
   if (id) query.eq('id',id);
   const { data, error } = await query.range(offset, id ? offset : offset + 499);
   if (error) throw Error('Library unavailable');
   return (data ?? []) as unknown as Record<string, unknown>[];
+}
+
+// Project only display images. Never return the underlying lesson or assessment data.
+const imageFields: Record<Kind,string> = {
+  program:'cover:program_data->cover_image->>image_data_url',
+  plan:'cover:plan_json->cover_image->>image_data_url',
+  worksheet:'cover:worksheet_json->cover_image->>image_data_url,visual:worksheet_json->visual_supports->0->>image_data_url',
+  oral_presentation:'cover:oral_data->cover_image->>image_data_url,visual:oral_data->picture->>image_data_url',
+  exam:'cover:exam_data->cover_image->>image_data_url',
+  video:'thumbnail_url,video_id',
+};
+
+async function resourceImage(slug: string) {
+  const separator = slug.indexOf('-');
+  const kind = slug.slice(0,separator) as Kind;
+  const id = slug.slice(separator+1);
+  if (separator < 1 || !Object.hasOwn(kinds,kind) || !validId.test(id)) return missing();
+  const fallback = () => new Response(null, {status:302,headers:{...headers,Location:origin+'/practice/useme5.png'}});
+  try {
+    const [row] = await rows(kind,id,0,false,true);
+    if (!row) return missing();
+    if (kind === 'video') {
+      const video = clean(row.video_id);
+      const thumb = clean(row.thumbnail_url);
+      const url = /^https:\/\/(?:img\.youtube\.com|i\.ytimg\.com)\/vi\/[A-Za-z0-9_-]{11}\/[a-z0-9_-]+\.jpg$/i.test(thumb)
+        ? thumb : /^[A-Za-z0-9_-]{11}$/.test(video) ? 'https://i.ytimg.com/vi/'+video+'/hqdefault.jpg' : '';
+      return url ? new Response(null,{status:302,headers:{...headers,Location:url}}) : fallback();
+    }
+    for (const image of [row.cover,row.visual]) {
+      if (typeof image !== 'string' || image.length > 5500000) continue;
+      const prefix = /^data:image\/(jpeg|png|webp);base64,/.exec(image);
+      if (!prefix) continue;
+      const data = image.slice(prefix[0].length);
+      if (!/^[A-Za-z0-9+/]+={0,2}$/.test(data)) continue;
+      const bytes = Buffer.from(data,'base64');
+      const mime = bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255 ? 'jpeg'
+        : bytes.toString('hex',0,8) === '89504e470d0a1a0a' ? 'png'
+        : bytes.toString('ascii',0,4) === 'RIFF' && bytes.toString('ascii',8,12) === 'WEBP' ? 'webp' : '';
+      if (mime === prefix[1]) return new Response(new Uint8Array(bytes),{headers:{...headers,'Content-Type':'image/'+mime}});
+    }
+  } catch {
+    // Keep the page usable if the cover store is unavailable.
+  }
+  return fallback();
 }
 
 const symbols: Record<Kind,string> = {
@@ -98,10 +141,11 @@ const symbols: Record<Kind,string> = {
 
 function resourceCard(kind: Kind, item: {slug:string;title:string;subject:string;level:string}) {
   const label = kinds[kind][1];
-  const subject = escapeHtml(item.subject.replace(/^./, c => c.toUpperCase()));
+  const subject = escapeHtml(item.subject.replaceAll('_',' ').replace(/^./, c => c.toUpperCase()));
   const level = escapeHtml(item.level.toUpperCase());
   return `<li data-format="${label}" data-subject="${subject}" data-level="${level}">
     <a href="/learn/${item.slug}">
+      <img data-cover loading="lazy" decoding="async" src="/learn/cover-${item.slug}" alt="" width="320" height="180">
       <small><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${symbols[kind]}"/></svg>${label}</small>
       <bdi>${escapeHtml(item.title)}</bdi>
       <span class="card-meta">${[subject,level].filter(Boolean).join(' · ')}</span>
@@ -228,6 +272,7 @@ const collectionLinks = Object.entries(collections).map(([key,[title]]) => link(
 
 export async function GET(request: Request) {
   const slug = new URL(request.url).pathname.split('/').pop() || '';
+  if (slug.startsWith('cover-')) return resourceImage(slug.slice(6));
   if (slug === 'library') return Response.redirect('https://masterclassio.com/resources/', 301);
   const toolPage = softwarePages.find(item => item.slug === slug);
   if (toolPage) {
@@ -340,7 +385,8 @@ export async function GET(request: Request) {
     const related = [subject,level].map(value => value.toLowerCase()).filter(value => Object.hasOwn(collections,value))
       .map(value => link(value,collections[value as keyof typeof collections][0])).join('');
     const [activity,task] = activities[kind];
-    const detail = ['worksheet','exam','oral_presentation'].includes(kind) ? readable(row[extra]) : clean(row[extra]);
+    const detail = kind === 'plan' ? readable(lessonPurposeOption(clean(row[extra])))
+      : ['worksheet','exam','oral_presentation'].includes(kind) ? readable(row[extra]) : clean(row[extra]);
     const facts = [...new Set([topic,detail,counts,exercises])].filter(x => x && x.toLowerCase() !== title.toLowerCase());
     const intro = info+' — '+topic;
     const summary = facts.map(x => '<p dir="auto">'+escapeHtml(x)+'</p>').join('');

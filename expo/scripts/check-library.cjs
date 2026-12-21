@@ -13,9 +13,15 @@ global.fetch = async input => {
   const id = url.searchParams.get('id');
   if (id === 'eq.2') return Response.json([]);
   if (id === 'eq.3') return Response.json({}, {status:403});
+  const projection = url.searchParams.get('select');
+  if (projection.startsWith('cover:') || projection.startsWith('thumbnail_url')) {
+    if (id === 'eq.4') return Response.json([{cover:'data:image/svg+xml;base64,PHN2Zz4=',thumbnail_url:'https://example.invalid/private'}]);
+    if (id === 'eq.5') return Response.json([{visual:'data:image/jpeg;base64,/9j/AA=='}]);
+    return Response.json([{cover:'data:image/jpeg;base64,/9j/AA==',video_id:'abcdefghijkl'.slice(0,11)}]);
+  }
   const count = url.pathname.endsWith('/worksheets') && !id && url.searchParams.get('offset') === '0' ? 500 : 1;
   return Response.json(Array.from({length:count},(_,i)=>({
-    subject: i % 2 ? 'English' : 'english', level_or_band: 'A2', learner_stage: 'upper_secondary', worksheet_type: 'error_correction', topic: 'Travel & food', total_units: 4, id: Number(url.searchParams.get('offset')) + i + 1, title:'</script><script>alert(1)</script>', author_name:'private-author-fixture',
+    subject: i % 2 ? 'English' : 'english', level_or_band: 'A2', learner_stage: 'upper_secondary', worksheet_type: 'error_correction', lesson_purpose: id === 'eq.6' ? 'review_topic' : 'discussion_exploration', topic: 'Travel & food', total_units: 4, id: Number(url.searchParams.get('offset')) + i + 1, title:'</script><script>alert(1)</script>', author_name:'private-author-fixture',
   })));
 };
 async function test() {
@@ -48,6 +54,10 @@ async function test() {
   assert.equal(redirect.status,301);
   assert.equal(redirect.headers.get('location'),'https://masterclassio.com/resources/');
   assert.ok(!xml.includes('/learn/library</loc>') && xml.includes('/learn/topics</loc>'));
+  for (const [id,label] of [['1','Discussion and exploration'],['6','Review topic']]) {
+    const html = await (await run('plan-'+id)).text();
+    assert.ok(html.includes(label) && !/discussion_exploration|review_topic/.test(html));
+  }
   const cards = await (await run('worksheet')).text();
   assert.ok(cards.includes('data-format="Worksheet" data-subject="English" data-level="A2"'));
   assert.ok(cards.includes('class="facets"') && !cards.includes('<script>alert'));
@@ -93,7 +103,7 @@ async function test() {
     assert.match(res.headers.get('cache-control'),/no-store/);
     const html = await res.text();
     assert.ok(!html.includes('<script>alert') && !html.includes('private-author-fixture'));
-    assert.ok(html.split('</header>')[0].includes('/?resourceKind='+kind+'&amp;resourceId=1'));
+    assert.ok(html.split('<main>')[1].split('</header>')[0].includes('/?resourceKind='+kind+'&amp;resourceId=1'));
     assert.equal(html.split('Open this resource in Master Classio').length,2);
     assert.ok(html.includes('Travel &amp; food'));
     if (kind === 'program') assert.ok(html.includes('Units: 4'));
@@ -103,10 +113,25 @@ async function test() {
   }
   assert.equal((await run('worksheet-2')).status,404);
   assert.equal((await run('worksheet-3')).status,503);
+  for (const kind of ['program','plan','worksheet','oral_presentation','exam','video']) {
+    const art = await run('cover-'+kind+'-1');
+    if (kind === 'video') assert.equal(art.headers.get('location'),'https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg');
+    else assert.equal(art.headers.get('content-type'),'image/jpeg');
+    assert.equal((await run('cover-'+kind+'-2')).status,404);
+    assert.equal((await run('cover-'+kind+'-4')).headers.get('location'),'https://app.masterclassio.com/practice/useme5.png');
+  }
+  assert.equal((await run('cover-worksheet-5')).headers.get('content-type'),'image/jpeg');
+  assert.equal((await run('cover-worksheet-0')).status,404);
+  assert.ok(cards.includes('src="/learn/cover-worksheet-1"') && cards.includes('class="site-footer"') && cards.includes('live-background.js'));
   for (const url of seen) {
     assert.equal(url.searchParams.get('is_public'),'eq.true');
     assert.equal(url.searchParams.get('status'),'neq.archived');
-    assert.doesNotMatch(url.searchParams.get('select'),/\*|email|author|student|answer|_json/);
+    const projection = url.searchParams.get('select');
+    if (projection.startsWith('cover:')) {
+      for (const field of projection.split(',')) assert.match(field,/^(cover|visual):(plan_json|program_data|exam_data|worksheet_json|oral_data)->(cover_image|visual_supports->0|picture)->>image_data_url$/);
+      continue;
+    }
+    assert.doesNotMatch(projection,/\*|email|author|student|answer|_json/);
   }
   console.log('All six categories, visibility filters, pagination, HTML escaping and failure handling passed.');
 }
