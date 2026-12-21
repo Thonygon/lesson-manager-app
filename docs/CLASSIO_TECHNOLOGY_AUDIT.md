@@ -1,5 +1,13 @@
 # Auditoría tecnológica de Classio
 
+## 2026-12-21 · Rendimiento y colecciones A1–C2
+
+Expo 3b42cde6d y 4d2414a9b. Caché en memoria de hasta 32 miniaturas JPEG de 128 KiB cada una por instancia, con SHA-256 del contenido tras comprobar la publicación actual. Se conserva la lectura de origen. La mediana local de CPU en siete solicitudes de la misma imagen pasó de 142 a 6,4 ms, con 126 ms en frío. Sin medición de ahorro facturado.
+
+La lección se envía antes de las recomendaciones. Seis solicitudes alternas por versión con agente móvil sobre una lección A1 dieron medianas de primer byte de 469 y 379 ms, y totales de 469 y 415 ms. Dominios distintos, prueba orientativa. Se verificaron enlaces relacionados y retirada de imágenes en pruebas.
+
+Mapa y navegación con doce combinaciones. Español C1 y C2 mostraron seis materiales y uno respectivamente. Inglés C1 y C2 ofrecen práctica guiada sin filtros vacíos hasta que existan materiales públicos. Sin servicios nuevos.
+
 ## 2026-12-21 · Visibilidad pública
 
 Sites v37 y Expo 373b68dd8 en producción. Se verificaron títulos de inicio y acceso, ItemList del directorio, ProfilePage y BreadcrumbList del docente, y dos enlaces A1 relacionados. La consulta «classio» registró 166 impresiones sin clics del 22 de noviembre al 19 de diciembre. Revisar CTR y posición por página el 16 de enero.
