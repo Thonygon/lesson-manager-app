@@ -405,7 +405,13 @@ export async function GET(request: Request) {
       const lesson = tutoring.find(item => item.lang === 'en' && item.slug === 'private-'+subject+'-lessons-istanbul');
       const help = '<nav><a href="https://masterclassio.com/education/">Find a teacher</a>'+
         (lesson ? link(lesson.slug,lesson.title) : '')+'</nav>';
-      return page(slug,title,intro,start+filterBox+groups.join('')+help+'<aside><nav>'+collectionLinks+'</nav></aside>','CollectionPage','en',{},level ? collections[level as keyof typeof collections][1] : intro);
+      const catalog = groups.join('');
+      const practice = catalog ? filterBox+catalog : level
+        ? '<section><h2>Check your response</h2><p>Read both versions aloud. Which words change the tone? Explain how your listener might interpret each version.</p><nav>'+
+          link(subject,'Explore all '+(subject === 'english' ? 'English' : 'Spanish')+' resources')+
+          link(level,'Browse '+level.toUpperCase()+' across languages')+'</nav></section>'
+        : '<nav>'+link('topics','Explore other subjects and levels')+'</nav>';
+      return page(slug,title,intro,start+practice+help+'<aside><nav>'+collectionLinks+'</nav></aside>','CollectionPage','en',{},level ? collections[level as keyof typeof collections][1] : intro);
     }
     if (Object.hasOwn(kinds,slug)) {
       const kind = slug as Kind;

@@ -99,6 +99,8 @@ async function test() {
       const page = await (await run(slug)).text();
       assert.equal(page.includes('/learn/worksheet-501"'),slug === 'english-a2');
       assert.ok(page.includes('<strong lang='));
+      assert.equal(page.includes('class="finder screen"'),slug === 'english-a2');
+      if (level.startsWith('c')) assert.ok(page.includes('Check your response'));
     }
   }
   const detail = await (await run('worksheet-1')).text();
