@@ -183,9 +183,18 @@ export async function getPublicResourceDetail(kind: PublicResourceKind, id: stri
   return normalize(kind, { ...(data as Record<string, unknown>), units: unitResult.data ?? [], topics: topicResult.data ?? [] });
 }
 
+// Exam lists intentionally omit exam_data. Load only the public image endpoint.
+export function publicExamThumbnail(id: string) {
+  return /^(?:[1-9]\d{0,18}|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/i.test(id)
+    ? hostingApiUrl(`/learn/thumb-exam-${id.toLowerCase()}`) : '';
+}
+
 export async function getPublicResourcePreviewImages(kind: PublicResourceKind, ids: string[]): Promise<Record<string, string>> {
   if (!ids.length || kind === 'video') return {};
-  if (kind === 'exam') return {};
+  if (kind === 'exam') return Object.fromEntries(ids.flatMap(id => {
+    const url = publicExamThumbnail(id);
+    return url ? [[id,url]] : [];
+  }));
   const payloadColumn: Record<Exclude<PublicResourceKind, 'video'>, string> = { program: 'program_data', plan: 'plan_json', worksheet: 'worksheet_json', exam: 'exam_data', oral_presentation: 'oral_data' };
   const { data, error } = await requireSupabase().from(DEFINITIONS[kind].table).select(`id,${payloadColumn[kind]}`).in('id', ids).eq('is_public', true);
   if (error) return {};

@@ -11,7 +11,7 @@ const ts = require('typescript');
 const source = require('node:fs').readFileSync('src/services/public-data.ts','utf8');
 const service = {};
 const compiled = ts.transpileModule(source, {compilerOptions:{module:ts.ModuleKind.CommonJS, target:ts.ScriptTarget.ES2022}});
-new Function('exports','require',compiled.outputText)(service,()=>({}));
+new Function('exports','require',compiled.outputText)(service,()=>({hostingApiUrl:path=>path}));
 const intro = service.resourceIntroduction;
 for (const raw of [{worksheet_type:'fill_in_the_blanks'}, {lesson_purpose:'review_topic'}, {exam_length:'short'}, {exercise_type:'picture_description'}]) {
   assert.equal(intro(raw),'');
@@ -40,6 +40,7 @@ global.fetch = async input => {
   if (id === 'eq.3') return Response.json({}, {status:403});
   const projection = url.searchParams.get('select');
   if (projection.startsWith('cover:') || projection.startsWith('thumbnail_url')) {
+    if (id === 'eq.12') return Response.json([projection.includes('section2:') ? {section2:'data:image/jpeg;base64,/9j/AA=='} : {}]);
     if (id === 'eq.7') return Response.json([{cover:'data:image/jpeg;base64,'+require('node:fs').readFileSync('public/practice/catalog.jpg').toString('base64')}]);
     if (id === 'eq.4') return Response.json([{cover:'data:image/svg+xml;base64,PHN2Zz4=',thumbnail_url:'https://example.invalid/private'}]);
     if (id === 'eq.5') return Response.json([{visual:'data:image/jpeg;base64,/9j/AA=='}]);
@@ -51,6 +52,9 @@ global.fetch = async input => {
   })));
 };
 async function test() {
+  const examId = '0272842b-7e20-446f-a812-387551baaeba';
+  assert.deepEqual(await service.getPublicResourcePreviewImages('exam',[examId,'../bad']),{[examId]:'/learn/thumb-exam-'+examId});
+
   for (const group of require('../src/lib/software-pages.json')) {
     for (const [lang,[slug,title]] of Object.entries(group)) {
       const response = await run(slug);
@@ -85,6 +89,10 @@ async function test() {
     assert.ok(html.includes(label) && !/discussion_exploration|review_topic/.test(html));
   }
   const original = Buffer.from(await (await run('cover-plan-7')).arrayBuffer());
+  for (const prefix of ['cover','thumb']) {
+    const legacy = await run(prefix+'-exam-12');
+    assert.equal(legacy.headers.get('content-type'),'image/jpeg');
+  }
   const thumb = Buffer.from(await (await run('thumb-plan-7')).arrayBuffer());
   assert.deepEqual(original,require('node:fs').readFileSync('public/practice/catalog.jpg'));
   assert.deepEqual(Buffer.from(await (await run('thumb-plan-7')).arrayBuffer()),thumb);
@@ -182,7 +190,13 @@ async function test() {
     assert.equal(url.searchParams.get('status'),'neq.archived');
     const projection = url.searchParams.get('select');
     if (projection.startsWith('cover:')) {
-      for (const field of projection.split(',')) assert.match(field,/^(cover|visual):(plan_json|program_data|exam_data|worksheet_json|oral_data)->(cover_image|visual_supports->0|picture)->>image_data_url$/);
+      for (const field of projection.split(',')) {
+        if (field.startsWith('section')) {
+          assert.match(field,/^section([0-5]):exam_data->sections->\1->visual_support->>image_data_url$/);
+          continue;
+        }
+        assert.match(field,/^(cover|visual):(plan_json|program_data|exam_data|worksheet_json|oral_data)->(cover_image|visual_supports->0|picture)->>image_data_url$/);
+      }
       continue;
     }
     assert.doesNotMatch(projection,/\*|email|author|student|answer|_json/);

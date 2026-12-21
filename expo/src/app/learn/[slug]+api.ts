@@ -133,7 +133,10 @@ const imageFields: Record<Kind,string> = {
   plan:'cover:plan_json->cover_image->>image_data_url',
   worksheet:'cover:worksheet_json->cover_image->>image_data_url,visual:worksheet_json->visual_supports->0->>image_data_url',
   oral_presentation:'cover:oral_data->cover_image->>image_data_url,visual:oral_data->picture->>image_data_url',
-  exam:'cover:exam_data->cover_image->>image_data_url',
+  // Legacy exams store illustrations on individual sections. Project only image fields.
+  exam:['cover:exam_data->cover_image->>image_data_url',
+    ...Array.from({length: 6}, (_,i) => `section${i}:exam_data->sections->${i}->visual_support->>image_data_url`),
+  ].join(','),
   video:'thumbnail_url,video_id',
 };
 
@@ -168,7 +171,7 @@ async function resourceImage(slug: string, card = false) {
         ? thumb : /^[A-Za-z0-9_-]{11}$/.test(video) ? 'https://i.ytimg.com/vi/'+video+'/hqdefault.jpg' : '';
       return url ? new Response(null,{status:302,headers:{...headers,Location:url}}) : fallback();
     }
-    for (const image of [row.cover,row.visual]) {
+    for (const image of [row.cover,row.visual,...(kind === 'exam' ? Array.from({length:6},(_,i)=>row['section'+i]) : [])]) {
       if (typeof image !== 'string' || image.length > 5500000) continue;
       const prefix = /^data:image\/(jpeg|png|webp);base64,/.exec(image);
       if (!prefix) continue;

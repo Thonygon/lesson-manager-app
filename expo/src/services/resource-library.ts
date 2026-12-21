@@ -9,7 +9,7 @@ import { canonicalSubjectKey, canonicalSubjectLabel } from '@/lib/subjects';
 import { youtubeVideoId } from '@/lib/youtube';
 import { canonicalChoice } from '@/services/student-practice-answer-normalization';
 import { oralFamily } from '@/shared/oral-presentation';
-import { extractResourceImageUrl, type PublicResource, type PublicResourceKind } from '@/services/public-data';
+import { extractResourceImageUrl, publicExamThumbnail, type PublicResource, type PublicResourceKind } from '@/services/public-data';
 import type { TeacherConnection } from '@/services/teacher-students';
 
 export type ResourceScope = 'mine' | 'community' | 'archive';
@@ -56,7 +56,8 @@ function normalize(kind: PublicResourceKind, row: Record<string, unknown>): Publ
     stage: clean(row.learner_stage), level: clean(row.level_or_band) || clean(row.level),
     author: clean(row.author_name),
     description: clean(row.program_overview) || clean(row.description) || clean(row.lesson_purpose) || clean(row.worksheet_type) || clean(row.exam_length) || clean(row.exercise_type).replaceAll('_',' '),
-    imageUrl: extractResourceImageUrl(row),
+    imageUrl: extractResourceImageUrl(row) || (kind === 'exam' && row.is_public === true && row.status !== 'archived'
+      ? publicExamThumbnail(String(row.id)) : ''),
     createdAt: clean(row.updated_at) || clean(row.created_at), raw: row,
   };
 }
