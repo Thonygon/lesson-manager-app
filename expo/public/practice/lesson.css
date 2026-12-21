@@ -58,3 +58,16 @@ footer{border-top:1px solid var(--line);padding:28px 0;justify-content:space-bet
  .bar .signin{padding:9px;font-size:13px}
 }
 @media print{body{font:11pt/1.4 sans-serif;background:white}nav,footer,details,aside,.screen,.finder,.hero img{display:none!important}.hero{display:block}section{break-inside:avoid;box-shadow:none}h1{font-size:22pt}*{color:black!important;background:white!important}}
+.facets{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px}
+.facets:empty{display:none}
+.facets select{font:inherit;min-width:0;max-width:100%;flex:1 1 160px;color:var(--ink);background:var(--canvas);border:1px solid var(--line);border-radius:12px;padding:10px}
+.finder~section small{display:flex;align-items:center;gap:10px}
+.finder~section svg{background:var(--mint);padding:8px;width:38px;height:38px;border-radius:12px}
+.finder~section :is([data-format="Worksheet"],[data-format="Video"],[data-format="Lesson plan"]) small{color:var(--primary)}
+.finder~section small svg{background:color-mix(in srgb,currentColor 10%,transparent)}
+.finder~section li a{background:var(--surface);gap:14px}
+.finder~section li a:hover{background:var(--soft);text-decoration:none}
+.finder~section bdi{font-size:18px;line-height:1.35;letter-spacing:-.02em}
+.card-meta{margin-top:auto;color:var(--muted);font-size:14px;font-weight:400}
+.card-meta::after{content:'→';float:right;color:var(--primary);font-weight:700}
+.share .action{max-width:100%}

@@ -25,7 +25,7 @@ const softwarePages = software.flatMap((group,index) => {
   }));
 });
 
-function page(slug: string, title: string, intro: string, content: string, type = 'LearningResource', lang = 'en', education: Record<string, string> = {}, header = intro) {
+function page(slug: string, title: string, intro: string, content: string, type = 'LearningResource', lang = 'en', education: Record<string, string> = {}, header = intro, primaryAction = '') {
   const variants = guideRoutes.find(item => item.slug === slug)?.variants ?? tutoring.find(item => item.slug === slug)?.variants ?? softwarePages.find(item => item.slug === slug)?.variants;
   const alternates = variants ? Object.entries(variants).map(([code,path]) =>
     '<link rel="alternate" hreflang="'+code+'" href="'+origin+'/learn/'+path+'">').join('') : '';
@@ -50,11 +50,11 @@ function page(slug: string, title: string, intro: string, content: string, type 
   return new Response(`<!doctype html><html lang="${lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${searchTitle} | Master Classio</title><meta name="description" content="${desc}">
-${alternates}<link rel="canonical" href="${url}"><link rel="icon" href="/practice/classio-icon.png"><script src="/practice/theme.js"></script><link rel="stylesheet" href="/practice/lesson.css?v=36">
+${alternates}<link rel="canonical" href="${url}"><link rel="icon" href="/practice/classio-icon.png"><script src="/practice/theme.js"></script><link rel="stylesheet" href="/practice/lesson.css?v=37">
 <meta property="og:title" content="${searchTitle}"><meta property="og:description" content="${desc}"><meta property="og:url" content="${url}">
 <meta property="og:site_name" content="Master Classio"><meta property="og:type" content="website">
 <meta property="og:image" content="${origin}/logo_classio_light.png"><meta property="og:image:alt" content="Classio">
-<script defer src="/practice/share.js"></script>
+<script defer src="/practice/share.js?v=37"></script>
 <script type="application/ld+json">${json}</script></head>
 <body><nav><div class="bar">
 <a class="brand" href="https://masterclassio.com/"><img src="/practice/classio-icon.png" alt="" width="40" height="40"><span><strong>Master</strong> Classio</span></a>
@@ -62,7 +62,7 @@ ${alternates}<link rel="canonical" href="${url}"><link rel="icon" href="/practic
 <a class="directory" href="https://masterclassio.com/resources/">${resources}</a>
 <button hidden type="button" data-theme-toggle aria-label="${dark}"></button>
 <a class="signin" href="/sign-in">${signin}</a></div></nav>
-<main><header class="${art ? 'hero' : ''}"><div><a class="kicker" href="https://masterclassio.com/resources/">${education.learningResourceType ? escapeHtml(education.learningResourceType) : tutoring.some(item => item.slug === slug) ? teachers : variants ? category : resources}</a><h1 dir="auto">${heading}</h1><p dir="auto">${escapeHtml(header)}</p><div class="share screen" data-share="${share}" data-done="${done}" data-copy="${copy}"></div></div>${art}</header>${content}</main>
+<main><header class="${art ? 'hero' : ''}"><div><a class="kicker" href="https://masterclassio.com/resources/">${education.learningResourceType ? escapeHtml(education.learningResourceType) : tutoring.some(item => item.slug === slug) ? teachers : variants ? category : resources}</a><h1 dir="auto">${heading}</h1><p dir="auto">${escapeHtml(header)}</p><div class="share screen" data-share="${share}" data-done="${done}" data-copy="${copy}">${primaryAction}</div></div>${art}</header>${content}</main>
 <footer><a href="https://masterclassio.com/">Master Classio</a><a href="/learn/topics">${topics}</a><a href="https://masterclassio.com/resources/">${resources}</a></footer></body></html>`,
     { headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' } });
 }
@@ -87,8 +87,25 @@ async function rows(kind: Kind, id?: string, offset = 0, idsOnly = false) {
   return (data ?? []) as unknown as Record<string, unknown>[];
 }
 
-function resourceCard(kind: Kind, item: {slug:string;label:string}) {
-  return '<li dir="auto"><a href="/learn/'+item.slug+'"><small>'+kinds[kind][1]+'</small>'+escapeHtml(item.label)+'</a></li>';
+const symbols: Record<Kind,string> = {
+  worksheet:'M5 3h14v18H5z M8 8h8M8 12h8M8 16h4',
+  plan:'M4 5h16v16H4z M8 3v4m8-4v4M4 10h16M8 15l2 2 5-5',
+  program:'M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1z M12 6v14',
+  exam:'M8 5H4v16h16V5h-4M8 3h8v4H8z M8 14l3 3 5-6',
+  video:'M3 5h18v14H3z M10 9l5 3-5 3z',
+  oral_presentation:'M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0z M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6',
+};
+
+function resourceCard(kind: Kind, item: {slug:string;title:string;subject:string;level:string}) {
+  const label = kinds[kind][1];
+  const subject = escapeHtml(item.subject.replace(/^./, c => c.toUpperCase()));
+  const level = escapeHtml(item.level.toUpperCase());
+  return `<li data-format="${label}" data-subject="${subject}" data-level="${level}">
+    <a href="/learn/${item.slug}">
+      <small><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${symbols[kind]}"/></svg>${label}</small>
+      <bdi>${escapeHtml(item.title)}</bdi>
+      <span class="card-meta">${[subject,level].filter(Boolean).join(' · ')}</span>
+    </a></li>`;
 }
 
 async function directory(kind: Kind, idsOnly: boolean) {
@@ -97,7 +114,7 @@ async function directory(kind: Kind, idsOnly: boolean) {
     const batch = await rows(kind, undefined, offset, idsOnly);
     for (const row of batch) {
       const id = String(row.id);
-      if (validId.test(id)) entries.push({ subject: clean(row.subject).toLowerCase(), level: clean(row.level_or_band || row.level).toLowerCase(), slug: kind + '-' + id, label: [clean(row.title) || kinds[kind][1], clean(row.level_or_band || row.level),clean(row.subject).replace(/^./,c => c.toUpperCase())].filter(Boolean).join(' · ') });
+      if (validId.test(id)) entries.push({ subject: clean(row.subject).toLowerCase(), level: clean(row.level_or_band || row.level).toLowerCase(), slug: kind + '-' + id, title: clean(row.title) || kinds[kind][1] });
     }
     if (batch.length < 500) return entries;
   }
@@ -164,9 +181,11 @@ const enquiries = {
 const lessonLinks = tutoring.map(item => link(item.slug,item.title)).join('');
 const filterBox = `<div class="finder screen" hidden>
   <label for="find">Filter these resources</label>
-  <input id="find" type="search" placeholder="Try A2 or a topic" autocomplete="off">
-  <button type="button">Clear</button><output for="find" aria-live="polite"></output>
-</div><script src="/practice/filter.js" defer></script>`;
+  <input id="find" type="search" placeholder="Search titles, subjects or levels" maxlength="100" autocomplete="off">
+  <button type="button">Reset</button>
+  <div class="facets"></div>
+  <output for="find" aria-live="polite"></output>
+</div><script src="/practice/filter.js?v=37" defer></script>`;
 
 const guideRoutes = (Object.keys(guides) as (keyof typeof guides)[]).flatMap(en => {
   const variants = { en, es: translations.es[en][0], tr: translations.tr[en][0] };
@@ -328,7 +347,7 @@ export async function GET(request: Request) {
     const lesson = tutoring.find(item => item.lang === 'en' && item.slug === 'private-'+subject.toLowerCase()+'-lessons-istanbul');
     const support = '<section><h2>Practise with a teacher</h2><nav><a href="https://masterclassio.com/education/">Find a teacher</a>'+
       (lesson ? link(lesson.slug,lesson.title) : '')+'</nav></section>';
-    return page(slug,title,intro,`<section>${summary ? '<h2>'+label+' overview</h2>'+summary : ''}<a href="/?resourceKind=${kind}&amp;resourceId=${id}">Open this resource in Master Classio</a></section><aside><h2>${activity}</h2><p>${task}</p></aside><section><h2>Teaching tip</h2>${tip}</section><nav>${combined}${related}${link(kind,'Browse similar materials')}${tool}</nav>${support}`, 'LearningResource', 'en', { learningResourceType: label, ...(subject ? { teaches: subject.replace(/^./,c => c.toUpperCase()) } : {}), ...(level ? { educationalLevel: level } : {}), about: topic }, info);
+    return page(slug,title,intro,`${summary ? '<section><h2>'+label+' overview</h2>'+summary+'</section>' : ''}<aside><h2>${activity}</h2><p>${task}</p></aside><section><h2>Teaching tip</h2>${tip}</section><nav>${combined}${related}${link(kind,'Browse similar materials')}${tool}</nav>${support}`, 'LearningResource', 'en', { learningResourceType: label, ...(subject ? { teaches: subject.replace(/^./,c => c.toUpperCase()) } : {}), ...(level ? { educationalLevel: level } : {}), about: topic }, info, `<a class="action" href="/?resourceKind=${kind}&amp;resourceId=${id}">Open this resource in Master Classio</a>`);
   } catch {
     return new Response('Temporarily unavailable', { status: 503, headers: { ...headers,'Retry-After':'60' } });
   }

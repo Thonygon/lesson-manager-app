@@ -1,7 +1,7 @@
 (() => {
   const host = document.querySelector('[data-share]');
-  const url = document.querySelector('link[rel="canonical"]')?.href;
-  if (!host || !url) return;
+  const canonical = document.querySelector('link[rel="canonical"]')?.href;
+  if (!host || !canonical) return;
   const button = document.createElement('button');
   const status = document.createElement('span');
   button.type = 'button';
@@ -9,6 +9,7 @@
   status.setAttribute('role', 'status');
   host.append(button, status);
   button.onclick = async () => {
+    const url = canonical + (host.dataset.selection || "");
     status.textContent = '';
     if (navigator.share) {
       try {

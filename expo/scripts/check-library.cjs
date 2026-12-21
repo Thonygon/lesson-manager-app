@@ -48,6 +48,9 @@ async function test() {
   assert.equal(redirect.status,301);
   assert.equal(redirect.headers.get('location'),'https://masterclassio.com/resources/');
   assert.ok(!xml.includes('/learn/library</loc>') && xml.includes('/learn/topics</loc>'));
+  const cards = await (await run('worksheet')).text();
+  assert.ok(cards.includes('data-format="Worksheet" data-subject="English" data-level="A2"'));
+  assert.ok(cards.includes('class="facets"') && !cards.includes('<script>alert'));
   const library = await (await run('topics')).text();
   for (const route of ['topics','english-a2','worksheet-1','teacher-planning-software','ai-lesson-planner']) {
     const content = await (await run(route)).text();
@@ -90,6 +93,8 @@ async function test() {
     assert.match(res.headers.get('cache-control'),/no-store/);
     const html = await res.text();
     assert.ok(!html.includes('<script>alert') && !html.includes('private-author-fixture'));
+    assert.ok(html.split('</header>')[0].includes('/?resourceKind='+kind+'&amp;resourceId=1'));
+    assert.equal(html.split('Open this resource in Master Classio').length,2);
     assert.ok(html.includes('Travel &amp; food'));
     if (kind === 'program') assert.ok(html.includes('Units: 4'));
     const schema = JSON.parse(html.split('application/ld+json">')[1].split('</script>')[0]);
