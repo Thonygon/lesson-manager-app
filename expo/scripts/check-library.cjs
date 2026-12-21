@@ -6,6 +6,20 @@ Object.assign(process.env, {
   SUPABASE_URL: 'https://example.invalid', SUPABASE_ANON_KEY: 'public',
   SUPABASE_SECRET_KEY: 'server',
 });
+// The app viewer and the server-rendered learn pages use different renderers.
+const ts = require('typescript');
+const source = require('node:fs').readFileSync('src/services/public-data.ts','utf8');
+const service = {};
+const compiled = ts.transpileModule(source, {compilerOptions:{module:ts.ModuleKind.CommonJS, target:ts.ScriptTarget.ES2022}});
+new Function('exports','require',compiled.outputText)(service,()=>({}));
+const intro = service.resourceIntroduction;
+for (const raw of [{worksheet_type:'fill_in_the_blanks'}, {lesson_purpose:'review_topic'}, {exam_length:'short'}, {exercise_type:'picture_description'}]) {
+  assert.equal(intro(raw),'');
+  assert.equal(intro({...raw,description:Object.values(raw)[0]}),'');
+  assert.equal(intro({...raw,description:'Practise el pretérito perfecto.'}),'Practise el pretérito perfecto.');
+}
+assert.equal(intro({program_overview:'  Unit overview  '}),'Unit overview');
+assert.equal(intro({description:'Watch the video about file_names.'}),'Watch the video about file_names.');
 const seen = [];
 let releasePeers, withdrawn = false;
 global.fetch = async input => {

@@ -31,6 +31,14 @@ function text(value: unknown) {
   return typeof value === 'string' ? value.trim() : '';
 }
 
+// Card summaries also contain searchable subtype keys. Detail views already label those.
+export function resourceIntroduction(row: Record<string, unknown>) {
+  const description = text(row.program_overview) || text(row.description);
+  const isSubtype = [row.worksheet_type, row.lesson_purpose, row.exam_length, row.exercise_type]
+    .some(value => text(value) === description);
+  return isSubtype ? '' : description;
+}
+
 const DIRECT_IMAGE_KEYS = [
   'image_data_url', 'data_url', 'data_uri', 'dataUri', 'image_url', 'imageUrl',
   'thumbnail_url', 'thumbnailUrl', 'cover_image_url', 'coverImageUrl',

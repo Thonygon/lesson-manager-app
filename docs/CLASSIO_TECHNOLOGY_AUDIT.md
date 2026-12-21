@@ -1,5 +1,9 @@
 # Auditoría tecnológica de Classio
 
+## 2026-12-21 · Visor de recursos públicos
+
+La ficha 432 mostraba la clave de tipo encima de la etiqueta traducida. Las vistas de docente y estudiante toman la introducción del resumen o la descripción original. Se excluyen duplicados de tipo, propósito y duración. Se conserva el índice de búsqueda de las tarjetas. Pruebas en expo/scripts/check-library.cjs.
+
 ## 2026-12-21 · Rendimiento y colecciones A1–C2
 
 Expo 3b42cde6d y 4d2414a9b. Caché en memoria de hasta 32 miniaturas JPEG de 128 KiB cada una por instancia, con SHA-256 del contenido tras comprobar la publicación actual. Se conserva la lectura de origen. La mediana local de CPU en siete solicitudes de la misma imagen pasó de 142 a 6,4 ms, con 126 ms en frío. Sin medición de ahorro facturado.
