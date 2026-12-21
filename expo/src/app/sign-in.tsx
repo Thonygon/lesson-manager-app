@@ -124,11 +124,15 @@ export default function SignInScreen() {
   if (!loading && user && !submitting) return <Redirect href={(accountDeletion ? '/account-deletion' : requiresRoleSelection(profile) ? '/choose-role' : afterSignIn()) as Href} />;
 
   const [description, library, teachers] = {
-    en: ['Sign in to Master Classio to manage lessons, assignments and teaching materials. Browse public resources or find a teacher without signing in.', 'Browse resources', 'Find a teacher'],
+    en: ['Sign in to your Master Classio account to see your lesson calendar, assignments and saved resources. Teachers and students use the same sign-in page.', 'Browse resources', 'Find a teacher'],
     es: ['Inicia sesión en Master Classio para gestionar clases, tareas y materiales. Explora recursos públicos o busca un docente sin iniciar sesión.', 'Explorar recursos', 'Buscar docente'],
     tr: ['Dersleri, ödevleri ve materyalleri yönetmek için Master Classio’ya giriş yapın. Giriş yapmadan kaynaklara göz atın veya öğretmen bulun.', 'Kaynaklara göz at', 'Öğretmen bul'],
   }[language];
-  const pageTitle = 'Master Classio | ' + (mode === 'forgot' ? t('auth.forgotPassword') : mode === 'sign-in' ? t('auth.signIn') : t('auth.createAccount'));
+  const pageTitle = mode === 'sign-in' ? {
+    en: 'Master Classio Login | Teacher and Student Sign In',
+    es: 'Master Classio | Acceso para docentes y estudiantes',
+    tr: 'Master Classio | Öğretmen ve Öğrenci Girişi',
+  }[language] : 'Master Classio | ' + (mode === 'forgot' ? t('auth.forgotPassword') : t('auth.createAccount'));
   const canonical = 'https://app.masterclassio.com/sign-in';
   return <ScrollView contentContainerStyle={[styles.page, { backgroundColor: 'transparent' }]} keyboardShouldPersistTaps="handled">
     <SafeAreaView style={styles.safe}>

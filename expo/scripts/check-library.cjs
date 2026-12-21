@@ -11,6 +11,14 @@ global.fetch = async input => {
   const url = new URL(input.url || input);
   seen.push(url);
   const id = url.searchParams.get('id');
+  if (id?.startsWith('neq.')) {
+    assert.equal(url.searchParams.get('select'),'id,title');
+    assert.equal(url.searchParams.get('limit'),'12');
+    assert.equal(url.searchParams.get('subject'),'eq.english');
+    assert.equal(url.searchParams.get('level') || url.searchParams.get('level_or_band'),'eq.A2');
+    if (id === 'neq.8') return Response.json({}, {status:503});
+    return Response.json([{id:1,title:'Same resource'},{id:20,title:'City walks'},{id:21,title:'Travel & food <quiz>'},{id:22,title:'City walks'},{id:'bad',title:'Wrong id'}]);
+  }
   if (id === 'eq.2') return Response.json([]);
   if (id === 'eq.3') return Response.json({}, {status:403});
   const projection = url.searchParams.get('select');
@@ -64,6 +72,14 @@ async function test() {
   assert.deepEqual(original,require('node:fs').readFileSync('public/practice/catalog.jpg'));
   assert.ok(thumb.length < original.length);
   assert.equal(require('jpeg-js').decode(thumb).width,480);
+  const linked = await (await run('plan-1')).text();
+  assert.ok(linked.includes('More A2 English resources') && linked.includes('Travel &amp; food &lt;quiz&gt;'));
+  assert.ok(linked.indexOf('/learn/plan-21"') < linked.indexOf('/learn/plan-20"'));
+  assert.ok(!linked.includes('Same resource') && !linked.includes('Wrong id'));
+  assert.equal(linked.split('City walks').length,2);
+  const unavailable = await run('plan-8');
+  assert.equal(unavailable.status,200);
+  assert.ok(!(await unavailable.text()).includes('More A2 English resources'));
   const cards = await (await run('worksheet')).text();
   assert.ok(cards.includes('data-format="Worksheet" data-subject="English" data-level="A2"'));
   assert.ok(cards.includes('class="facets"') && !cards.includes('<script>alert'));

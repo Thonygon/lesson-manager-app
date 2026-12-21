@@ -67,7 +67,7 @@ ${shell.footer}</body></html>`,
 }
 
 // Exams use the same server-only access as public-exams. Never query payload or identity columns.
-async function rows(kind: Kind, id?: string, offset = 0, idsOnly = false, artwork = false) {
+async function rows(kind: Kind, id?: string, offset = 0, idsOnly = false, artwork = false, peers?: {subject:string;level:string;exclude:string}) {
   const base = process.env.SUPABASE_URL || process.env.EXPO_PUBLIC_SUPABASE_URL;
   const key = kind === 'exam' ? process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
     : process.env.SUPABASE_ANON_KEY || process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -78,13 +78,40 @@ async function rows(kind: Kind, id?: string, offset = 0, idsOnly = false, artwor
   if (id && kind === 'exam') fields.push('exercise_types');
   if (id) fields.push('learner_stage', extra, ...(kind === 'program' ? [] : ['topic']));
   const client = createClient(base, key, { auth: { persistSession: false, autoRefreshToken: false } });
-  const projection = artwork ? imageFields[kind] : idsOnly ? 'id' : fields.join(',');
+  const projection = peers ? 'id,title' : artwork ? imageFields[kind] : idsOnly ? 'id' : fields.join(',');
   const query = client.from(table).select(projection)
     .eq('is_public', true).neq('status','archived').order('id');
+  if (peers) {
+    query.eq('subject',peers.subject).eq(kind === 'exam' ? 'level' : 'level_or_band',peers.level)
+      .neq('id',peers.exclude).abortSignal(AbortSignal.timeout(750));
+  }
   if (id) query.eq('id',id);
-  const { data, error } = await query.range(offset, id ? offset : offset + 499);
+  const { data, error } = await query.range(offset, peers ? 11 : id ? offset : offset + 499);
   if (error) throw Error('Library unavailable');
   return (data ?? []) as unknown as Record<string, unknown>[];
+}
+
+// One optional, bounded query. A failed lookup must not block the requested resource.
+async function relatedMaterials(kind: Kind, id: string, subject: string, level: string, title: string, topic: string) {
+  if (!subject || !level) return '';
+  try {
+    const peers = await rows(kind,undefined,0,false,false,{subject,level,exclude:id});
+    const terms = (value: string) => new Set(value.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) || []);
+    const focus = terms(title+' '+topic);
+    const seen = new Set([title.toLowerCase()]);
+    const choices = peers.flatMap(row => {
+      const name = clean(row.title);
+      const other = String(row.id);
+      if (!validId.test(other) || other === id || !name || seen.has(name.toLowerCase())) return [];
+      seen.add(name.toLowerCase());
+      const score = [...terms(name)].filter(word => focus.has(word)).length;
+      return [{score,html:link(kind+'-'+other,name)}];
+    }).sort((a,b)=>b.score-a.score).slice(0,3);
+    const context = [level,subject.replaceAll('_',' ').replace(/^./,c=>c.toUpperCase())].join(' ');
+    return choices.length ? '<section><h2>More '+escapeHtml(context)+' resources</h2><div class="tiles">'+choices.map(x=>x.html).join('')+'</div></section>' : '';
+  } catch {
+    return '';
+  }
 }
 
 // Project only display images. Never return the underlying lesson or assessment data.
@@ -390,12 +417,23 @@ export async function GET(request: Request) {
     const detail = kind === 'plan' ? readable(lessonPurposeOption(clean(row[extra])))
       : ['worksheet','exam','oral_presentation'].includes(kind) ? readable(row[extra]) : clean(row[extra]);
     const facts = [...new Set([topic,detail,counts,exercises])].filter(x => x && x.toLowerCase() !== title.toLowerCase());
-    const intro = info+' — '+topic;
+    const labelText = [level,readable(subject),label.toLowerCase()].filter(Boolean).join(' ');
+    const purpose = {
+      program:'Explore the units and choose a starting point for your learning plan.',
+      plan:'See the teaching focus and try an exit question with your class.',
+      worksheet:'Try a paired activity and open the full worksheet in Master Classio.',
+      exam:'Review the assessment format and open the exam in Master Classio.',
+      video:'Try a listening prompt before you watch the video.',
+      oral_presentation:'Try a speaking prompt and prepare your presentation.',
+    }[kind];
+    const excerpt = labelText+' on '+topic.replace(/[.!?]+$/,'')+'. '+purpose;
+    const intro = excerpt.length <= 160 ? excerpt : excerpt.slice(0,160).replace(/\s+\S*$/,'')+'…';
+    const more = await relatedMaterials(kind,id,subject,level,title,topic);
     const summary = facts.map(x => '<p dir="auto">'+escapeHtml(x)+'</p>').join('');
     const lesson = tutoring.find(item => item.lang === 'en' && item.slug === 'private-'+subject.toLowerCase()+'-lessons-istanbul');
     const support = '<section><h2>Practise with a teacher</h2><nav><a href="https://masterclassio.com/education/">Find a teacher</a>'+
       (lesson ? link(lesson.slug,lesson.title) : '')+'</nav></section>';
-    return page(slug,title,intro,`${summary ? '<section><h2>'+label+' overview</h2>'+summary+'</section>' : ''}<aside><h2>${activity}</h2><p>${task}</p></aside><section><h2>Teaching tip</h2>${tip}</section><nav>${combined}${related}${link(kind,'Browse similar materials')}${tool}</nav>${support}`, 'LearningResource', 'en', { learningResourceType: label, ...(subject ? { teaches: subject.replace(/^./,c => c.toUpperCase()) } : {}), ...(level ? { educationalLevel: level } : {}), about: topic }, info, `<a class="action" href="/?resourceKind=${kind}&amp;resourceId=${id}">Open this resource in Master Classio</a>`);
+    return page(slug,title,intro,`${summary ? '<section><h2>'+label+' overview</h2>'+summary+'</section>' : ''}<aside><h2>${activity}</h2><p>${task}</p></aside><section><h2>Teaching tip</h2>${tip}</section>${more}<nav>${combined}${related}${link(kind,'Browse similar materials')}${tool}</nav>${support}`, 'LearningResource', 'en', { learningResourceType: label, ...(subject ? { teaches: subject.replace(/^./,c => c.toUpperCase()) } : {}), ...(level ? { educationalLevel: level } : {}), about: topic }, info, `<a class="action" href="/?resourceKind=${kind}&amp;resourceId=${id}">Open this resource in Master Classio</a>`);
   } catch {
     return new Response('Temporarily unavailable', { status: 503, headers: { ...headers,'Retry-After':'60' } });
   }
