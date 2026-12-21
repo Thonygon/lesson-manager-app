@@ -22,9 +22,9 @@ const SOURCE_HEADINGS: Record<Locale, string[]> = { en: ['Reading passage', 'Sou
 const VOCAB_HEADINGS: Record<Locale, string> = { en: 'Vocabulary bank', es: 'Banco de vocabulario', tr: 'Kelime havuzu' };
 const MISSING_SOURCE: Record<Locale, string> = { en: 'The questions refer to a source text that is missing from this worksheet. Add it in the content editor before sharing or assigning it.', es: 'Las preguntas se refieren a un texto que falta en esta ficha. Añádelo en el editor antes de compartirla o asignarla.', tr: 'Sorular bu çalışma kağıdında bulunmayan bir metne atıfta bulunuyor. Paylaşmadan veya atamadan önce içerik düzenleyicisinde ekleyin.' };
 
-export function WorksheetView({ detail, locale }: { detail: Record<string, unknown>; locale: Locale }) {
+export function WorksheetView({ detail, locale, showAnswers = true }: { detail: Record<string, unknown>; locale: Locale; showAnswers?: boolean }) {
   const { width } = useWindowDimensions();
-  const sections = resourceSections(detail, 'teacher', locale);
+  const sections = resourceSections(detail, showAnswers ? 'teacher' : 'student', locale);
   const worksheet = detail.worksheet_json && typeof detail.worksheet_json === 'object' ? detail.worksheet_json as Record<string, unknown> : detail;
   const worksheetType = String(worksheet.worksheet_type || detail.worksheet_type || '');
   const missingSource = worksheetReferencesSource(worksheet) && !worksheetHasSource(worksheet);

@@ -19,6 +19,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Field, Pagination, SelectField, TabRail } from '@/components/ui';
 import { ResourceFilters } from '@/components/resource-filters';
 import { ResourceShowcaseCard } from '@/components/resource-showcase-card';
+import { BackLink } from '@/components/back-link';
 import { PublicResourceViewer } from '@/components/public-resource-viewer';
 import { PublicSmartTool } from '@/components/public-smart-tool';
 import { IntroConstellation } from '@/components/intro-constellation';
@@ -28,7 +29,7 @@ import { PreferenceSwitcher } from '@/components/preference-switcher';
 import { formatPublicCopy, publicCopy } from '@/lib/public-copy';
 import { publicConfig } from '@/lib/supabase';
 import { useAppPreferences } from '@/providers/app-preferences';
-import { getPublicResourceDetail, getExplorerPublicResources, getExplorerPublicExamPage, type PublicResource, type PublicResourceKind } from '@/services/public-data';
+import { getExplorerPublicResources, getExplorerPublicExamPage, type PublicResource, type PublicResourceKind } from '@/services/public-data';
 import { colors } from '@/theme';
 import { legalAgreementUrl, privacyNoticeUrl, storageNoticeUrl } from '@/lib/privacy-notices';
 import { canonicalSubjectKey, canonicalSubjectLabel } from '@/lib/subjects';
@@ -78,7 +79,7 @@ function SectionHeading({ eyebrow, title, body }: { eyebrow: string; title: stri
 }
 
 export default function HomeScreen() {
-  const params = useLocalSearchParams<{ resourceKind?: string; resourceId?: string; from?: string; tool?: string }>();
+  const params = useLocalSearchParams<{ resourceKind?: string; resourceId?: string; audience?: string; from?: string; tool?: string }>();
   const { t, language, resolvedTheme } = useAppPreferences();
   const copy = publicCopy(language);
   const explore = publicExploreCopy(language);
@@ -98,7 +99,6 @@ export default function HomeScreen() {
   const [examHasMore, setExamHasMore] = useState(false);
   const [examLoadingMore, setExamLoadingMore] = useState(false);
   const [examLoadError, setExamLoadError] = useState(false);
-  const [sharedResourceError, setSharedResourceError] = useState('');
   const [kind, setKind] = useState<PublicResourceKind>('program');
   const [query, setQuery] = useState('');
   const [subject, setSubject] = useState('All subjects');
@@ -106,7 +106,6 @@ export default function HomeScreen() {
   const [level, setLevel] = useState('All levels');
   const [exerciseFilter, setExerciseFilter] = useState('All exercises');
   const [resourcePage, setResourcePage] = useState(1);
-  const [selected, setSelected] = useState<PublicResource | null>(null);
   const [openTool, setOpenTool] = useState<Exclude<SmartToolKind, 'oral_presentation'> | null>(null);
   useEffect(() => { if (params.from === 'explorer' && !params.resourceId && ['plan', 'worksheet', 'exam', 'program'].includes(String(params.tool))) { pendingToolScroll.current = true; setOpenTool(params.tool as Exclude<SmartToolKind, 'oral_presentation'>); } }, [params.from, params.resourceId, params.tool]);
   const [goalSubject, setGoalSubject] = useState<IncomeSubject>('English');
@@ -118,19 +117,40 @@ export default function HomeScreen() {
   const [incomeGoal, setIncomeGoal] = useState('50000');
   const [showPlan, setShowPlan] = useState(false);
   const [goalHandoffError, setGoalHandoffError] = useState(false);
-  const [audienceView, setAudienceView] = useState<'teacher' | 'student'>('teacher');
-  useEffect(() => {
-    const sharedKind = String(params.resourceKind || ''); const sharedId = String(params.resourceId || '');
-    if (!Object.hasOwn(RESOURCE_META, sharedKind) || !/^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[1-9]\d*)$/i.test(sharedId)) return;
-    let active = true;
-    setAudienceView('teacher'); setKind(sharedKind as PublicResourceKind); setSharedResourceError(''); if (params.from === 'explorer' && ['plan', 'worksheet', 'exam', 'program'].includes(String(params.tool))) setOpenTool(params.tool as Exclude<SmartToolKind, 'oral_presentation'>);
-    void getPublicResourceDetail(sharedKind as PublicResourceKind, sharedId).then((resource) => { if (active) setSelected(resource); }).catch(() => { if (active) setSharedResourceError(copy.sharedUnavailable); });
-    return () => { active = false; };
-  }, [params.resourceId, params.resourceKind, params.from, params.tool, copy.sharedUnavailable]);
+  const audienceView = params.audience === 'student' ? 'student' : 'teacher';
+  const sharedKind = String(params.resourceKind || '');
+  const sharedId = String(params.resourceId || '');
+  const selected = Object.hasOwn(RESOURCE_META, sharedKind) && /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[1-9]\d*)$/i.test(sharedId)
+    ? { kind: sharedKind as PublicResourceKind, id: sharedId }
+    : null;
   const selectedResourceKey = selected ? `${selected.kind}:${selected.id}` : '';
-  useEffect(() => { if (selectedResourceKey) requestAnimationFrame(() => pageRef.current?.scrollTo({ y: resourcesY.current, animated: true })); }, [selectedResourceKey]);
-  const resourceKinds = audienceView === 'teacher' ? Object.keys(RESOURCE_META) as PublicResourceKind[] : ['worksheet', 'exam', 'video'] as PublicResourceKind[];
-  const selectAudience = (next: 'teacher' | 'student') => { setAudienceView(next); setKind(next === 'teacher' ? 'program' : 'worksheet'); setSelected(null); setResourcePage(1); setStage('All stages'); setLevel('All levels'); setExerciseFilter('All exercises'); };
+  const scrollToResource = () => requestAnimationFrame(() => pageRef.current?.scrollTo({ y: resourcesY.current, animated: true }));
+  useEffect(() => { if (selectedResourceKey) scrollToResource(); }, [selectedResourceKey]);
+  useEffect(() => {
+    if (selectedResourceKey && params.from === 'explorer' && ['plan', 'worksheet', 'exam', 'program'].includes(String(params.tool))) {
+      setOpenTool(params.tool as Exclude<SmartToolKind, 'oral_presentation'>);
+    }
+  }, [selectedResourceKey, params.from, params.tool]);
+  const studentKinds: PublicResourceKind[] = ['worksheet', 'exam', 'video'];
+  const resourceKinds = audienceView === 'teacher' ? Object.keys(RESOURCE_META) as PublicResourceKind[] : studentKinds;
+  const selectAudience = (next: 'teacher' | 'student') => {
+    if (next === audienceView) return;
+    router.setParams({ audience: next });
+    if (selected) return;
+    setKind(next === 'teacher' ? 'program' : 'worksheet');
+    setResourcePage(1);
+    setStage('All stages');
+    setLevel('All levels');
+    setExerciseFilter('All exercises');
+  };
+  const selectHeroAudience = (next: 'teacher' | 'student') => {
+    selectAudience(next);
+    if (selected) scrollToResource();
+  };
+  const closeResource = () => {
+    if (audienceView === 'student' && !studentKinds.includes(kind)) setKind('worksheet');
+    router.setParams({ resourceKind: undefined, resourceId: undefined });
+  };
   const subjectLabels: Record<string, string> = { English: copy.english, Spanish: copy.spanish, Mathematics: copy.mathematics, Science: copy.science, Music: copy.music, 'Study skills': copy.studySkills };
   const modalityLabels = { Online: copy.online, 'In person': copy.inPerson };
   const audienceLabels = { Kids: copy.kids, Teens: copy.teens, Adults: copy.adults };
@@ -275,7 +295,7 @@ export default function HomeScreen() {
               <Pressable onPress={() => pageRef.current?.scrollTo({ y: resourcesY.current, animated: true })} style={styles.proofRow}><Text style={styles.proofIcons}>✦</Text><Text style={styles.proofText}>{copy.freeResources}</Text></Pressable>
             </View>
             <View style={[styles.previewColumn, compact && styles.previewColumnCompact]}>
-              <View style={styles.audienceSwitch}><Choice active={audienceView === 'teacher'} onPress={() => selectAudience('teacher')}>{copy.teacherCardEyebrow}</Choice><Choice active={audienceView === 'student'} onPress={() => selectAudience('student')}>{copy.studentCardEyebrow}</Choice></View>
+              <View style={styles.audienceSwitch}><Choice active={audienceView === 'teacher'} onPress={() => selectHeroAudience('teacher')}>{copy.teacherCardEyebrow}</Choice><Choice active={audienceView === 'student'} onPress={() => selectHeroAudience('student')}>{copy.studentCardEyebrow}</Choice></View>
               {audienceView === 'teacher' ? <View style={[styles.dayCard, phone && styles.dayCardPhone]}>
                 <View style={styles.dayHeader}><View style={styles.dayHeaderCopy}><Text style={styles.dayKicker}>{copy.teacherPreviewKicker}</Text><Text style={styles.dayTitle}>{copy.teacherPreview}</Text></View><View style={styles.avatar}><Text style={styles.avatarText}>T</Text></View></View>
                 {[
@@ -292,11 +312,20 @@ export default function HomeScreen() {
             </View>
           </View>
 
-          <View style={styles.section} onLayout={(event) => { resourcesY.current = event.nativeEvent.layout.y; }}>
+          <View style={styles.section} onLayout={(event) => {
+            const initialLayout = resourcesY.current === 0;
+            resourcesY.current = event.nativeEvent.layout.y;
+            if (initialLayout && selectedResourceKey) scrollToResource();
+          }}>
             <SectionHeading eyebrow={copy.libraryEyebrow} title={audienceView === 'teacher' ? copy.libraryTeacherTitle : copy.libraryTitle} body={copy.libraryBody} />
-            {sharedResourceError ? <View style={styles.notice}><Text style={styles.noticeTitle}>{sharedResourceError}</Text></View> : null}
-            {selected ? <PublicResourceViewer selected={selected} mode={audienceView} onClose={() => setSelected(null)} onSaveAfterSignIn={async (resource) => { await savePublicResourceHandoff({ kind: resource.kind, id: resource.id, title: resource.title }); router.push('/sign-in'); }} /> : <>
-            <TabRail accessibilityLabel={audienceView === 'teacher' ? copy.libraryTeacherTitle : copy.libraryTitle} value={kind} onChange={(value) => { setKind(value as PublicResourceKind); setStage('All stages'); setLevel('All levels'); setExerciseFilter('All exercises'); setSelected(null); }} items={resourceKinds.map((key) => ({ value: key, label: `${RESOURCE_META[key].icon} ${copy[RESOURCE_META[key].label]}` }))} />
+            {selected ? <>
+              <View style={styles.resourceNavigation}>
+                <View style={styles.audienceSwitch}><Choice active={audienceView === 'teacher'} onPress={() => selectAudience('teacher')}>{copy.teacherCardEyebrow}</Choice><Choice active={audienceView === 'student'} onPress={() => selectAudience('student')}>{copy.studentCardEyebrow}</Choice></View>
+                <BackLink label={explore.back} onPress={closeResource} />
+              </View>
+              <PublicResourceViewer selected={selected} mode={audienceView} onClose={closeResource} onSaveAfterSignIn={async (resource) => { await savePublicResourceHandoff({ kind: resource.kind, id: resource.id, title: resource.title }); router.push('/sign-in'); }} />
+            </> : <>
+            <TabRail accessibilityLabel={audienceView === 'teacher' ? copy.libraryTeacherTitle : copy.libraryTitle} value={kind} onChange={(value) => { setKind(value as PublicResourceKind); setStage('All stages'); setLevel('All levels'); setExerciseFilter('All exercises'); }} items={resourceKinds.map((key) => ({ value: key, label: `${RESOURCE_META[key].icon} ${copy[RESOURCE_META[key].label]}` }))} />
             <ResourceFilters query={query} onQueryChange={setQuery} count={resourcesLoading ? undefined : visibleResources.length} searchLabel={copy.searchResources} facets={[
               { key: 'subject', label: t('resources.subject'), value: subject, allValue: 'All subjects', allLabel: t('resources.allSubjects'), options: subjects.map((value) => ({ value, label: canonicalSubjectLabel(value, t) })), onChange: (value) => { setSubject(value); setStage('All stages'); setLevel('All levels'); setExerciseFilter('All exercises'); } },
               { key: 'stage', label: t('resources.stage'), value: stage, allValue: 'All stages', allLabel: t('resources.allStages'), options: stageOptions.map((value) => ({ value, label: learnerStageLabel(value, t) })), onChange: (value) => { setStage(value); setLevel('All levels'); } },
@@ -307,7 +336,7 @@ export default function HomeScreen() {
             {resourceError ? <View style={styles.notice}><Text style={styles.noticeTitle}>{copy.libraryUnavailable}</Text><Text style={styles.muted}>{resourceError}</Text></View> : null}
             {!resourcesLoading && !resourceError && visibleResources.length === 0 ? <View style={styles.notice}><Text style={styles.noticeTitle}>{copy.noMatches}</Text><Text style={styles.muted}>{copy.noMatchesBody}</Text></View> : null}
             <View style={styles.resourceGrid}>
-              {pagedResources.map((item) => <View key={`${item.kind}-${item.id}`} style={styles.resourceSlot}><ResourceShowcaseCard compact item={item} onPress={() => setSelected(item)} description={item.description || item.topic || copy.resourceFallback} eyebrow={copy[RESOURCE_META[item.kind].label]} /></View>)}
+              {pagedResources.map((item) => <View key={`${item.kind}-${item.id}`} style={styles.resourceSlot}><ResourceShowcaseCard compact item={item} onPress={() => router.setParams({ resourceKind: item.kind, resourceId: item.id })} description={item.description || item.topic || copy.resourceFallback} eyebrow={copy[RESOURCE_META[item.kind].label]} /></View>)}
             </View>
             <Pagination page={resourcePage} totalPages={totalResourcePages} totalItems={visibleResources.length} onPageChange={setResourcePage} />
             {kind === 'exam' && examHasMore ? <Pressable accessibilityRole="button" disabled={examLoadingMore} onPress={() => void loadMoreExams()} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>{examLoadingMore ? copy.libraryLoading : copy.libraryMoreExams}</Text></Pressable> : null}
@@ -378,6 +407,7 @@ const styles = StyleSheet.create({
   dayCard: { backgroundColor: colors.surface, borderRadius: 26, padding: 26, borderWidth: 1, borderColor: colors.line, shadowColor: colors.shadow, shadowOpacity: 0.1, shadowRadius: 28, shadowOffset: { width: 0, height: 16 } }, dayCardPhone: { padding: 18, width: '100%', minWidth: 0 }, dayHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, gap: 10 }, dayHeaderCopy: { flex: 1, minWidth: 0 }, dayKicker: { color: colors.primary, fontSize: 10, fontWeight: '900', letterSpacing: 1 }, dayTitle: { color: colors.ink, fontSize: 22, lineHeight: 27, fontWeight: '900', marginTop: 5, flexShrink: 1, width: '100%' }, avatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', flexShrink: 0 }, avatarText: { color: colors.primary, fontWeight: '900' },
   lessonRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderTopWidth: 1, borderTopColor: colors.line }, lessonAccent: { width: 4, height: 42, borderRadius: 4 }, lessonTime: { color: colors.muted, width: 42, fontSize: 12, fontWeight: '700' }, lessonCopy: { flex: 1 }, lessonName: { color: colors.ink, fontWeight: '800', fontSize: 14 }, lessonNote: { color: colors.muted, fontSize: 12, marginTop: 3 }, nextAction: { flexDirection: 'row', alignItems: 'center', gap: 11, backgroundColor: colors.surfaceSoft, borderRadius: 14, padding: 14, marginTop: 8 }, nextIcon: { fontSize: 22 }, nextTitle: { color: colors.violet, fontSize: 11, fontWeight: '900', letterSpacing: 0.5 }, nextBody: { color: colors.inkSecondary, fontSize: 13, marginTop: 3 },
   valueStrip: { flexDirection: 'row', backgroundColor: colors.navDark, borderRadius: 22, paddingVertical: 22, paddingHorizontal: 28, gap: 18 }, valueItem: { flex: 1, alignItems: 'center', borderRightWidth: 1, borderRightColor: colors.navDarkSoft }, valueNumber: { color: colors.inverse, fontSize: 25, fontWeight: '900' }, valueLabel: { color: colors.subtle, fontSize: 12, marginTop: 3 },
+  resourceNavigation: { gap: 16 },
   section: { paddingVertical: 78 }, sectionCompact: { paddingVertical: 46 }, sectionHeading: { maxWidth: 720, marginBottom: 34 }, eyebrow: { color: '#2563EB', fontSize: 11, fontWeight: '900', letterSpacing: 1.3, marginBottom: 10 }, sectionTitle: { color: colors.ink, fontSize: 38, lineHeight: 44, fontWeight: '900', letterSpacing: -1 }, sectionBody: { color: colors.muted, fontSize: 16, lineHeight: 25, marginTop: 12 },
   cardGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 }, toolCard: { flexGrow: 1, flexBasis: 250, minWidth: 220, minHeight: 210, borderRadius: 19, padding: 18, borderWidth: 1, overflow: 'hidden' }, toolCardPhone: { flexBasis: '46%', minWidth: 0, minHeight: 176, padding: 13 }, toolCardHover: { transform: [{ translateY: -2 }] }, toolWash: { position: 'absolute', inset: 0, backgroundColor: colors.surface, opacity: 0.82 }, toolGlow: { position: 'absolute', top: -45, right: -48, width: 135, height: 120, borderRadius: 999, opacity: 0.9 }, toolBar: { position: 'absolute', left: 18, right: 18, top: 0, height: 4, borderBottomLeftRadius: 999, borderBottomRightRadius: 999 }, toolTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 15 }, toolIconBubble: { width: 42, height: 42, borderRadius: 13, borderWidth: 1, alignItems: 'center', justifyContent: 'center' }, toolIcon: { fontSize: 22 }, toolBadge: { fontSize: 9, fontWeight: '900', letterSpacing: 1 }, toolTitle: { color: colors.ink, fontSize: 18, fontWeight: '900' }, toolTitlePhone: { fontSize: 14, lineHeight: 18 }, toolBody: { color: colors.muted, fontSize: 12, lineHeight: 18, marginTop: 7, flex: 1 }, toolAction: { fontSize: 11, fontWeight: '900', marginTop: 'auto', paddingTop: 15 },
   resourceTabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 }, choice: { borderRadius: 999, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface, paddingHorizontal: 14, paddingVertical: 9 }, choiceActive: { backgroundColor: colors.primary, borderColor: colors.primary }, choiceText: { color: colors.muted, fontSize: 12, fontWeight: '700' }, choiceTextActive: { color: colors.inverse }, search: { marginTop: 4 }, subjects: { gap: 8, paddingVertical: 13 }, filterRow: { gap: 8, marginBottom: 15 }, filterGroup: { gap: 7, paddingVertical: 3 },
