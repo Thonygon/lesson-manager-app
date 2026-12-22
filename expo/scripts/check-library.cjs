@@ -20,6 +20,12 @@ for (const raw of [{worksheet_type:'fill_in_the_blanks'}, {lesson_purpose:'revie
 }
 assert.equal(intro({program_overview:'  Unit overview  '}),'Unit overview');
 assert.equal(intro({description:'Watch the video about file_names.'}),'Watch the video about file_names.');
+const thumbnailModule = {};
+new Function('exports','require',ts.transpileModule(require('node:fs').readFileSync('src/server/card-thumbnail.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(thumbnailModule,require);
+const saved = thumbnailModule.generatedCard('image/jpeg',require('node:fs').readFileSync('public/practice/catalog.jpg').toString('base64')).card_jpeg_v1;
+assert.ok(saved?.startsWith('data:image/jpeg;base64,'));
+assert.deepEqual(thumbnailModule.generatedCard('image/jpeg','bad'),{});
+let stored = saved;
 const seen = [];
 let releasePeers, withdrawn = false;
 global.fetch = async input => {
@@ -39,6 +45,10 @@ global.fetch = async input => {
   if (id === 'eq.2') return Response.json([]);
   if (id === 'eq.3') return Response.json({}, {status:403});
   const projection = url.searchParams.get('select');
+  if (id === 'eq.13' && projection.includes('card:')) {
+    if (withdrawn) return Response.json([]);
+    return Response.json([{card:stored,cover:'data:image/jpeg;base64,/9j/AA=='}]);
+  }
   if (projection.startsWith('section1:') || projection.startsWith('cover:') || projection.startsWith('thumbnail_url')) {
     if (id === 'eq.12') return Response.json([projection.includes('section2:') ? {section2:'data:image/jpeg;base64,/9j/AA=='} : {}]);
     if (id === 'eq.7') return Response.json([{cover:'data:image/jpeg;base64,'+require('node:fs').readFileSync('public/practice/catalog.jpg').toString('base64')}]);
@@ -52,6 +62,19 @@ global.fetch = async input => {
   })));
 };
 async function test() {
+  const client = {};
+  const loaded = {exports:{}};
+  const librarySource = require('node:fs').readFileSync('src/services/resource-library.ts','utf8');
+  const libraryJS = ts.transpileModule(librarySource,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}});
+  new Function('exports','require',libraryJS.outputText)(loaded.exports,()=>({requireSupabase:()=>client}));
+  const cover = {operation_id:'generation',image_data_url:'original',card_jpeg_v1:'small'};
+  const calls = [];
+  client.rpc = async (rpc,body) => { calls.push([rpc,body]); return {error:null}; };
+  for (const kind of ['plan','exam','worksheet']) {
+    await loaded.exports.saveLessonPlanCover('7',cover,kind);
+    assert.deepEqual(calls.pop(),['classio_save_generated_cover',{p_resource_type:kind,p_resource_id:'7',p_operation_id:'generation',p_cover:cover}]);
+  }
+
   for (const kind of ['program','worksheet','oral_presentation','plan','exam']) {
     const expected = '/learn/thumb-'+kind+'-432';
     assert.deepEqual(await service.getPublicResourcePreviewImages(kind,['432','0','../bad']),{'432':expected});
@@ -184,7 +207,18 @@ async function test() {
   assert.equal((await run('cover-worksheet-5')).headers.get('content-type'),'image/jpeg');
   assert.equal((await run('cover-worksheet-0')).status,404);
   assert.ok(cards.includes('src="/learn/thumb-worksheet-1"') && cards.includes('class="site-footer"') && cards.includes('live-background.js'));
+  for (const kind of ['program','plan','exam','worksheet','oral_presentation']) {
+    for (let i=0;i<2;i++) {
+      const r = await run('thumb-'+kind+'-13');
+      assert.equal(Buffer.from(await r.arrayBuffer()).toString('base64'),saved.split(',')[1]);
+    }
+    assert.match(seen.at(-1).searchParams.get('select'),/^card:\w+->cover_image->>card_jpeg_v1$/);
+    assert.equal((await (await run('cover-'+kind+'-13')).arrayBuffer()).byteLength,4);
+  }
+  stored = 'broken';
+  assert.equal((await (await run('thumb-plan-13')).arrayBuffer()).byteLength,4);
   withdrawn = true;
+  assert.equal((await run('thumb-exam-13')).status,404);
   assert.equal((await run('thumb-plan-7')).status,404);
   const reader = (await run('worksheet-9')).body.getReader();
   const first = Buffer.from((await reader.read()).value).toString();
@@ -198,8 +232,12 @@ async function test() {
     assert.equal(url.searchParams.get('is_public'),'eq.true');
     assert.equal(url.searchParams.get('status'),'neq.archived');
     const projection = url.searchParams.get('select');
-    if (projection.startsWith('section1:') || projection.startsWith('cover:')) {
+    if (projection.startsWith('card:') || projection.startsWith('section1:') || projection.startsWith('cover:')) {
       for (const field of projection.split(',')) {
+        if (field.startsWith('card:')) {
+          assert.match(field,/^card:(plan_json|program_data|exam_data|worksheet_json|oral_data)->cover_image->>card_jpeg_v1$/);
+          continue;
+        }
         if (field.startsWith('section')) {
           assert.match(field,/^section([0-5]):exam_data->sections->\1->visual_support->>image_data_url$/);
           continue;

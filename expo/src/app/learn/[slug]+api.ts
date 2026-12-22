@@ -80,7 +80,7 @@ ${shell.footer}</body></html>`;
 }
 
 // Exams use the same server-only access as public-exams. Never query payload or identity columns.
-async function rows(kind: Kind, id?: string, offset = 0, idsOnly = false, artwork = false, peers?: {subject:string;level:string;exclude:string}, laterSections = false) {
+async function rows(kind: Kind, id?: string, offset = 0, idsOnly = false, artwork: boolean | 'card' | 'stored' = false, peers?: {subject:string;level:string;exclude:string}, laterSections = false) {
   const base = process.env.SUPABASE_URL || process.env.EXPO_PUBLIC_SUPABASE_URL;
   const key = kind === 'exam' ? process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
     : process.env.SUPABASE_ANON_KEY || process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -91,7 +91,7 @@ async function rows(kind: Kind, id?: string, offset = 0, idsOnly = false, artwor
   if (id && kind === 'exam') fields.push('exercise_types');
   if (id) fields.push('learner_stage', extra, ...(kind === 'program' ? [] : ['topic']));
   const client = createClient(base, key, { auth: { persistSession: false, autoRefreshToken: false } });
-  const projection = laterSections && kind === 'exam' ? laterExamImages : peers ? 'id,title' : artwork ? imageFields[kind] : idsOnly ? 'id' : fields.join(',');
+  const projection = laterSections && kind === 'exam' ? laterExamImages : peers ? 'id,title' : artwork ? artworkFields(kind,artwork) : idsOnly ? 'id' : fields.join(',');
   const query = client.from(table).select(projection)
     .eq('is_public', true).neq('status','archived').order('id');
   if (peers) {
@@ -138,6 +138,22 @@ const imageFields: Record<Kind,string> = {
   video:'thumbnail_url,video_id',
 };
 
+// Remember only which projection to try. Every read still verifies publication.
+const storedCards = new Set<string>();
+function artworkFields(kind: Kind, mode: true | 'stored' | 'card') {
+  const fields = imageFields[kind];
+  if (mode === true || kind === 'video') return fields;
+  const column = fields.split('->')[0].slice('cover:'.length);
+  const small = 'card:'+column+'->cover_image->>card_jpeg_v1';
+  return mode === 'stored' ? small : fields+','+small;
+}
+
+function storedJpeg(value: unknown) {
+  if (typeof value !== 'string' || value.length > 174787 || !/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+={0,2}$/.test(value)) return;
+  const bytes = Buffer.from(value.slice(23),'base64');
+  if (bytes.length <= 131072 && bytes.length > 100 && bytes.toString('hex',0,3) === 'ffd8ff' && bytes.toString('hex',bytes.length-2) === 'ffd9') return bytes;
+}
+
 // Avoid downloading up to five extra full-size illustrations for a single card.
 const laterExamImages = Array.from({length:5}, (_,i) =>
   `section${i+1}:exam_data->sections->${i+1}->visual_support->>image_data_url`).join(',');
@@ -164,7 +180,22 @@ async function resourceImage(slug: string, card = false) {
   if (separator < 1 || !Object.hasOwn(kinds,kind) || !validId.test(id)) return missing();
   const fallback = () => new Response(null, {status:302,headers:{...headers,Location:origin+(card ? '/practice/catalog-card.jpg' : '/practice/catalog.jpg')}});
   try {
-    const [row] = await rows(kind,id,0,false,true);
+    // First visit reads both fields so existing resources need no extra round trip.
+    const compact = card && storedCards.has(slug);
+    let [row] = await rows(kind,id,0,false,compact ? 'stored' : card ? 'card' : true);
+    if (!row) return missing();
+    if (card) {
+      const saved = storedJpeg(row.card);
+      if (saved) {
+        if (storedCards.size >= 2048) storedCards.delete(storedCards.values().next().value!);
+        storedCards.add(slug);
+        return new Response(new Uint8Array(saved),{headers:{...headers,'Content-Type':'image/jpeg'}});
+      }
+      if (compact) {
+        storedCards.delete(slug);
+        [row] = await rows(kind,id,0,false,true);
+      }
+    }
     if (!row) return missing();
     if (kind === 'video') {
       const video = clean(row.video_id);

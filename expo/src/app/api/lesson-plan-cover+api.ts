@@ -1,3 +1,4 @@
+import { generatedCard } from '../../server/card-thumbnail';
 import { redactDirectIdentifiers } from '../../server/ai-privacy-redaction';
 import { approvedAiProviders, EXPO_IMAGE_PROMPT_VERSION } from '../../server/ai-runtime-approval';
 import { recordAiFallback } from '../../server/ai-fallback-telemetry';
@@ -92,7 +93,7 @@ export async function POST(request: Request) {
           try { await finishAiOperation(economicContext, operationId, 'success'); }
           catch { await finishAiOperation(economicContext, operationId, 'success'); }
           const completedOperationId = operationId; operationId = '';
-          return json({ cover_image: { generator: purpose === 'picture' ? 'classio_ai_oral_picture_v1' : 'classio_ai_resource_cover_v1', status: 'ready', operation_id: completedOperationId, image_data_url: `data:${mimeType || 'image/png'};base64,${imageData}`, resource_type: kind === 'worksheet' ? 'Worksheet' : kind === 'exam' ? 'Exam' : kind === 'oral_presentation' ? 'Oral presentation' : 'Lesson plan' } });
+          return json({ cover_image: { ...generatedCard(mimeType, imageData), generator: purpose === 'picture' ? 'classio_ai_oral_picture_v1' : 'classio_ai_resource_cover_v1', status: 'ready', operation_id: completedOperationId, image_data_url: `data:${mimeType || 'image/png'};base64,${imageData}`, resource_type: kind === 'worksheet' ? 'Worksheet' : kind === 'exam' ? 'Exam' : kind === 'oral_presentation' ? 'Oral presentation' : 'Lesson plan' } });
         } catch (error) {
           if (finalizingSuccess) {
             console.error('AI image success could not be confirmed', error);

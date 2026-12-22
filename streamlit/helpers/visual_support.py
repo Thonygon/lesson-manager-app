@@ -1005,6 +1005,29 @@ def regenerate_exam_visuals(exam_data: dict, *, subject: str = "", learner_stage
     return enrich_exam_with_visuals(payload, subject=subject, learner_stage=learner_stage, topic=topic)
 
 
+def _card_preview(data_url: str) -> dict:
+    """Attach an optional card to the same cover object as the export image."""
+    try:
+        if len(data_url) > 14000000:
+            return {}
+        source = base64.b64decode(data_url.split(",", 1)[1], validate=True)
+        with Image.open(BytesIO(source)) as image:
+            if max(image.size) <= 480 or image.width * image.height > 12000000:
+                return {}
+            image.thumbnail((480, 480))
+            output = BytesIO()
+            rgb = Image.new("RGB", image.size, "white")
+            rgba = image.convert("RGBA")
+            rgb.paste(rgba, mask=rgba.getchannel("A"))
+            rgb.save(output, format="JPEG", quality=78)
+            payload = output.getvalue()
+            if len(payload) <= 131072 and len(payload) < len(source):
+                return {"card_jpeg_v1": "data:image/jpeg;base64," + base64.b64encode(payload).decode("ascii")}
+    except (ValueError, OSError, IndexError, Image.DecompressionBombError):
+        pass
+    return {}
+
+
 def generate_resource_cover_image(
     *,
     title: str = "",
@@ -1038,6 +1061,7 @@ def generate_resource_cover_image(
     )
     data_url = _generate_ai_image_data_url(prompt)
     return {
+        **_card_preview(data_url),
         "generator": "classio_ai_resource_cover_v1",
         "image_data_url": data_url,
         "image_prompt": prompt,

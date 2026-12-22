@@ -1,6 +1,18 @@
 import { decode, encode } from 'jpeg-js';
 
-// Called only after checking the current publication state. Never persist artwork.
+// Resizing is best effort. Never duplicate an unchanged original in the saved document.
+export function generatedCard(mediaType: string | undefined, data: string) {
+  if (mediaType !== 'image/jpeg' || data.length > 3000000) return {};
+  try {
+    const original = Buffer.from(data,'base64');
+    const small = cardThumbnail(original);
+    if (small === original || small.length > 131072) return {};
+    return { card_jpeg_v1: 'data:image/jpeg;base64,' + small.toString('base64') };
+  } catch {
+    return {};
+  }
+}
+
 export function cardThumbnail(source: Buffer): Buffer {
   if (source.length < 48000 || source.length > 2200000) return source;
   try {

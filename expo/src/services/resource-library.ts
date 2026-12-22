@@ -262,14 +262,39 @@ export async function generateLessonPlanCover(id: string, kind: 'plan' | 'worksh
   if (!response.ok || !result.cover_image) throw new Error(result.code === 'image_provider_credit' ? 'image_provider_credit' : result.error || 'Classio could not generate the image.');
   const cover = result.cover_image;
   const imageUrl = String(cover.image_data_url || '');
-  if (!imageUrl.startsWith('data:image/webp;base64,') || typeof document === 'undefined') return cover;
-  // PDF and Word exporters accept PNG/JPEG. Normalize provider WebP while the
-  // generated picture is still in memory, before saving the oral snapshot.
-  const image = new Image(); image.src = imageUrl; await image.decode();
-  const canvas = document.createElement('canvas'); canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
-  const context = canvas.getContext('2d'); if (!context) throw new Error('The generated image could not be prepared for export.');
-  context.drawImage(image, 0, 0);
-  return { ...cover, image_data_url: canvas.toDataURL('image/jpeg', 0.88), mime_type: 'image/jpeg' };
+  const webp = imageUrl.startsWith('data:image/webp;base64,');
+  if (typeof document === 'undefined' || (cover.card_jpeg_v1 && !webp)) return cover;
+  const saved = { ...cover };
+  try {
+    // Reuse the decoded image for the card and the export-compatible WebP conversion.
+    const image = new Image();
+    image.src = imageUrl;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('The generated image could not be prepared for export.');
+    if (webp) {
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      context.drawImage(image, 0, 0);
+      saved.image_data_url = canvas.toDataURL('image/jpeg', 0.88);
+      saved.mime_type = 'image/jpeg';
+    }
+    const scale = Math.max(image.naturalWidth, image.naturalHeight) / 480;
+    if (scale > 1) {
+      canvas.width = Math.max(1, Math.round(image.naturalWidth / scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight / scale));
+      context.fillStyle = '#fff';
+      context.fillRect(0,0,canvas.width,canvas.height);
+      context.drawImage(image,0,0,canvas.width,canvas.height);
+      const card = canvas.toDataURL('image/jpeg',0.78);
+      if (card.startsWith('data:image/jpeg;base64,') && card.length <= 174787 && card.length < String(saved.image_data_url).length) saved.card_jpeg_v1 = card;
+    }
+    return saved;
+  } catch (error) {
+    if (webp && saved.image_data_url === imageUrl) throw error;
+    return saved;
+  }
 }
 
 export async function saveLessonPlanCover(id: string, cover: Record<string, unknown>, kind: 'plan' | 'worksheet' | 'exam' = 'plan'): Promise<void> {
