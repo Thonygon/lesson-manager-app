@@ -1,5 +1,9 @@
 # Auditoría tecnológica de Classio
 
+## 2026-12-22 · Lectura móvil de recursos
+
+Las fichas 434 y 436 mostraban el vocabulario en las cinco columnas de exportación. La vista usa ahora una lista por debajo de 560 px y columnas flexibles en pantallas mayores. El visor público móvil elimina el marco exterior. Se mantienen los archivos PDF y Word. Pasaron TypeScript, ESLint, exportación web y las pruebas de biblioteca y apertura de recursos.
+
 ## 2026-12-22 · Recursos públicos y miniaturas persistentes
 
 - d499e1916 guarda card_jpeg_v1 junto con la portada cuando se puede reducir a un JPEG de hasta 480 px y 128 KiB. Expo procesa JPEG, la web también usa canvas y Streamlit usa Pillow. Sin otra llamada de IA. Cada lectura comprueba publicación. La primera consulta puede leer ambas imágenes. Las siguientes en una instancia que conoce la miniatura piden solo ese campo. Los originales existentes conservan la ruta anterior. Sin migración masiva ni prueba de generación con créditos.

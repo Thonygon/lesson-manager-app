@@ -276,7 +276,7 @@ export default function HomeScreen() {
       </Head>
       <View style={{ flex: 1 }}>
       <ScrollView ref={pageRef} contentContainerStyle={styles.page}>
-        <SafeAreaView style={styles.shell}>
+        <SafeAreaView style={[styles.shell, phone && focused && { paddingHorizontal: 14 }]}>
           <View style={[styles.header, compact && styles.headerCompact, phone && styles.headerPhone]}>
             {phone ? <>
               <View style={styles.headerPhoneTop}><Image accessibilityLabel="Master Classio" resizeMode="contain" source={require('../../assets/images/classio-logo.png')} style={styles.logoPhone} /><Pressable onPress={() => router.push('/sign-in')} style={styles.signInButton}><Text style={styles.signInText}>{t('auth.signIn')}</Text></Pressable></View>

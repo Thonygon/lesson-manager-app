@@ -90,5 +90,5 @@ html[data-classio-theme="dark"] .classio-chunk-panel{background:#101D34;color:#F
 `;
 
 export default function Html({ children }: PropsWithChildren) {
-  return <html lang="en"><head><meta charSet="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" /><ScrollViewStyleReset /><style dangerouslySetInnerHTML={{ __html: bootCss }} /><script dangerouslySetInnerHTML={{ __html: bootstrapTheme }} /><script dangerouslySetInnerHTML={{ __html: staleChunkRecovery }} /></head><body><div id="classio-boot-overlay" aria-label="Classio"><div className="classio-boot-mark"><span className="classio-boot-star">✦</span>Classio</div></div>{children}</body></html>;
+  return <html lang="en"><head><meta charSet="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" /><ScrollViewStyleReset /><style dangerouslySetInnerHTML={{ __html: bootCss }} /><script dangerouslySetInnerHTML={{ __html: bootstrapTheme }} /><script dangerouslySetInnerHTML={{ __html: staleChunkRecovery }} /><style>{`[data-testid="public-resource-content"] div { overflow-wrap: anywhere; }`}</style></head><body><div id="classio-boot-overlay" aria-label="Classio"><div className="classio-boot-mark"><span className="classio-boot-star">✦</span>Classio</div></div>{children}</body></html>;
 }

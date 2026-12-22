@@ -34,7 +34,13 @@ export function WorksheetView({ detail, locale, showAnswers = true }: { detail: 
     const vocabularySection = section.heading === VOCAB_HEADINGS[locale];
     const content = <View style={styles.body}>
       {section.visuals?.map((url, imageIndex) => <Image key={imageIndex} source={{ uri: url }} style={styles.visual} contentFit="contain" />)}
-      {section.table ? section.table.map((row, rowIndex) => <View key={rowIndex} style={styles.tableRow}>{row.map((cell, cellIndex) => <Text key={cellIndex} style={styles.line}>{cell}</Text>)}</View>) : section.grid ? <WordSearchGrid grid={section.grid} watermark={section.watermark} answerCells={section.answerCells} availableWidth={width} /> : section.lines.map((line, lineIndex) => <Text key={lineIndex} style={[styles.line, sourceSection && styles.sourceLine, vocabularySection && styles.vocabularyLine]}>{line}</Text>)}
+      {section.vocabularyTable && section.table ? (
+        <View style={styles.words}>
+          {section.table.flat().filter(cell => cell.trim()).map((cell, i) => (
+            <Text key={i} style={[styles.word, width < 560 && styles.mobileWord]}>{cell}</Text>
+          ))}
+        </View>
+      ) : section.table ? section.table.map((row, rowIndex) => <View key={rowIndex} style={styles.tableRow}>{row.map((cell, cellIndex) => <Text key={cellIndex} style={styles.line}>{cell}</Text>)}</View>) : section.grid ? <WordSearchGrid grid={section.grid} watermark={section.watermark} answerCells={section.answerCells} availableWidth={width} /> : section.lines.map((line, lineIndex) => <Text key={lineIndex} style={[styles.line, sourceSection && styles.sourceLine, vocabularySection && styles.vocabularyLine]}>{line}</Text>)}
     </View>;
     return privateSection ? <Disclosure key={`${section.heading}-${index}`} title={section.heading} defaultOpen={false} style={styles.privateSection} titleStyle={styles.title}>{content}</Disclosure> : <View key={`${section.heading}-${index}`} style={[styles.section, sourceSection && styles.sourceSection, vocabularySection && styles.vocabularySection]}>{section.heading ? <Text style={[styles.title, sourceSection && styles.sourceTitle]}>{section.heading}</Text> : null}{content}</View>;
   })}</View>;
@@ -66,6 +72,9 @@ const styles = StyleSheet.create({
   body: { gap: 7 },
   line: { color: colors.inkSecondary, fontSize: 13, lineHeight: 20, flex: 1 },
   visual: { width: '100%', height: 240 },
+  words: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12 },
+  word: { flexBasis: 175, flexGrow: 1, flexShrink: 1, minWidth: 0, color: colors.inkSecondary, fontSize: 15, lineHeight: 22, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.line },
+  mobileWord: { flexBasis: '100%' },
   tableRow: { flexDirection: 'row', gap: 10, paddingVertical: 5, borderBottomWidth: 1, borderBottomColor: colors.line },
   grid: { position: 'relative', alignSelf: 'center', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderRadius: 10, backgroundColor: colors.surface },
   gridWatermark: { position: 'absolute', width: '100%', height: '100%', opacity: 0.12 },
