@@ -18,7 +18,7 @@ function hasSeenIntro(sessionKey: string) {
   return seenInRuntime.has(sessionKey);
 }
 
-export function IntroConstellation({ ready, tagline, sessionKey = SESSION_KEY, theme = 'dark' }: { ready: boolean; tagline: string; sessionKey?: string; theme?: 'light' | 'dark' }) {
+export function IntroConstellation({ ready, skip = false, tagline, sessionKey = SESSION_KEY, theme = 'dark' }: { ready: boolean; skip?: boolean; tagline: string; sessionKey?: string; theme?: 'light' | 'dark' }) {
   const { width } = useWindowDimensions();
   const compact = width < 520;
   const web = Platform.OS === 'web';
@@ -34,8 +34,8 @@ export function IntroConstellation({ ready, tagline, sessionKey = SESSION_KEY, t
 
   useLayoutEffect(() => {
     if (Platform.OS === 'web' && typeof document !== 'undefined') document.getElementById('classio-boot-overlay')?.remove();
-    if (hasSeenIntro(sessionKey)) { seenInRuntime.add(sessionKey); setVisible(false); }
-  }, [sessionKey]);
+    if (skip || hasSeenIntro(sessionKey)) { seenInRuntime.add(sessionKey); setVisible(false); }
+  }, [sessionKey, skip]);
 
   useEffect(() => {
     if (!visible) return;
@@ -65,7 +65,7 @@ export function IntroConstellation({ ready, tagline, sessionKey = SESSION_KEY, t
     if (web) setTimeout(finish, 650);
   }, [exit, expired, minimumElapsed, ready, sessionKey, visible, web]);
 
-  if (!visible) return null;
+  if (skip || !visible) return null;
   const light = theme === 'light';
   const scale = compact ? Math.max(.72, Math.min(1, (width - 28) / 400)) : 1;
   return (

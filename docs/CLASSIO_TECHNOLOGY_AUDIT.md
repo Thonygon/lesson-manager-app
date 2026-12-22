@@ -1,5 +1,12 @@
 # Auditoría tecnológica de Classio
 
+## 2026-12-22 · Recursos públicos y miniaturas persistentes
+
+- d499e1916 guarda card_jpeg_v1 junto con la portada cuando se puede reducir a un JPEG de hasta 480 px y 128 KiB. Expo procesa JPEG, la web también usa canvas y Streamlit usa Pillow. Sin otra llamada de IA. Cada lectura comprueba publicación. La primera consulta puede leer ambas imágenes. Las siguientes en una instancia que conoce la miniatura piden solo ese campo. Los originales existentes conservan la ruta anterior. Sin migración masiva ni prueba de generación con créditos.
+- 7d3765771 sustituye las dos demostraciones por fichas públicas 85 y 65. Las tarjetas abren la vista de profesor. La URL compartida incluye resourceKind, resourceId y audience. La vista de estudiante mantiene el ID. Se omite la introducción en enlaces directos y se conservan cabecera, tema y pie.
+- El sitemap de recursos tenía 610 URL únicas en la revisión, incluidas 318 fichas, 135 vídeos, 84 planes, 49 exámenes, 14 presentaciones y 10 programas. La página canónica /learn incluye datos públicos, enlaces a ambas vistas y en las fichas una pregunta si está disponible como texto. Este recuento no acredita indexación.
+- Verificación en producción de los seis formatos por muestreo, cambio de vista en la ficha 436 y descarga PDF de estudiante de la ficha 85. Quedan dos pruebas aisladas desactualizadas, check-ai-privacy-boundary.cjs busca ai-data-notice.tsx y check-resource-content-edit.cjs carece de dependencias simuladas y campos obligatorios. Los flujos de CI de d499e1916 y 7d3765771 pasaron.
+
 ## 2026-12-21 · Imágenes de las cinco categorías públicas
 
 Expo f240b1b81. Las tarjetas públicas usan miniaturas por tipo e ID. Acceso privado autenticado sin cambios. Se evitan cruces de ID entre tipos y se difiere la lectura de ilustraciones de las secciones 2–6 del examen. Se actualizó la prueba de acceso del estudiante al límite de 300 ya existente.

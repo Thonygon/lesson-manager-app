@@ -398,7 +398,7 @@ export default function HomeScreen() {
           <View style={styles.footer}><Text style={styles.footerBrand}>CLASSIO</Text><Text style={styles.footerText}>{copy.footer}</Text><Pressable accessibilityRole="link" onPress={() => void Linking.openURL(legalAgreementUrl(language, 'terms'))}><Text style={styles.footerLegal}>{t('legal.terms')}</Text></Pressable><Pressable accessibilityRole="link" onPress={() => void Linking.openURL(privacyNoticeUrl(language, 'website'))}><Text style={styles.footerLegal}>{t('legal.privacyNotice')}</Text></Pressable><Pressable accessibilityRole="link" onPress={() => void Linking.openURL(storageNoticeUrl(language))}><Text style={styles.footerLegal}>{t('legal.storageDetails')}</Text></Pressable></View>
         </SafeAreaView>
       </ScrollView>
-      <IntroConstellation ready={!resourcesLoading} tagline={copy.introTagline} theme={resolvedTheme} />
+      <IntroConstellation skip={focused} ready={!resourcesLoading} tagline={copy.introTagline} theme={resolvedTheme} />
       </View>
     </>
   );

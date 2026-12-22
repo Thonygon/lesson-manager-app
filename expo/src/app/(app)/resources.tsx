@@ -305,7 +305,7 @@ export default function ResourcesScreen() {
   const privateCount = chosenResources.length - publicCount;
   const visibilityAction = t(!chosenResources.length ? 'resources.changeVisibility' : publicCount === chosenResources.length ? 'resources.makePrivate' : privateCount === chosenResources.length ? 'resources.makePublic' : 'resources.chooseVisibility');
   const shareable = chosenResources.filter((item) => item.raw.is_public === true || String(item.raw.is_public).toLowerCase() === 'true').filter((item) => String(item.raw.status || 'active') !== 'archived');
-  const shareLinks = shareable.map((item) => ({ title: item.title, url: `https://app.masterclassio.com/?resourceKind=${encodeURIComponent(item.kind)}&resourceId=${encodeURIComponent(item.id)}` }));
+  const shareLinks = shareable.map((item) => ({ title: item.title, url: `https://app.masterclassio.com/?resourceKind=${encodeURIComponent(item.kind)}&resourceId=${encodeURIComponent(item.id)}&audience=teacher` }));
   useEffect(() => setPage(1), [level, query, resourceSource, resourceSubtype, stage, subject]);
   useEffect(() => setConfirmBulkDelete(false), [chosenIds, kind, scope]);
   useEffect(() => { if (kind === 'professional') return; const missing = visible.filter((item) => !item.imageUrl && !hydratedImages.current.has(`${item.kind}:${item.id}`)); if (!missing.length) return; missing.forEach((item) => hydratedImages.current.add(`${item.kind}:${item.id}`)); void getResourcePreviewImages(kind, missing.map((item) => item.id)).then((images) => { if (!Object.keys(images).length) return; setResources((current) => current.map((item) => item.kind === kind && images[item.id] ? { ...item, imageUrl: images[item.id] } : item)); }); }, [kind, visible]);
