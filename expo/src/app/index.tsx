@@ -125,7 +125,10 @@ export default function HomeScreen() {
     : null;
   const selectedResourceKey = selected ? `${selected.kind}:${selected.id}` : '';
   const scrollToResource = () => requestAnimationFrame(() => pageRef.current?.scrollTo({ y: resourcesY.current, animated: true }));
-  useEffect(() => { if (selectedResourceKey) scrollToResource(); }, [selectedResourceKey]);
+  const focused = Boolean(selected && params.from !== 'explorer');
+  useEffect(() => {
+    if (selectedResourceKey) requestAnimationFrame(() => pageRef.current?.scrollTo({ y: focused ? 0 : resourcesY.current, animated: false }));
+  }, [selectedResourceKey,focused]);
   useEffect(() => {
     if (selectedResourceKey && params.from === 'explorer' && ['plan', 'worksheet', 'exam', 'program'].includes(String(params.tool))) {
       setOpenTool(params.tool as Exclude<SmartToolKind, 'oral_presentation'>);
@@ -148,7 +151,11 @@ export default function HomeScreen() {
     if (selected) scrollToResource();
   };
   const closeResource = () => {
-    if (audienceView === 'student' && !studentKinds.includes(kind)) setKind('worksheet');
+    if (focused) {
+      if (selected && (audienceView === 'teacher' || studentKinds.includes(selected.kind))) setKind(selected.kind);
+      requestAnimationFrame(() => scrollToResource());
+    }
+    if (audienceView === 'student' && !studentKinds.includes(selected?.kind ?? kind)) setKind('worksheet');
     router.setParams({ resourceKind: undefined, resourceId: undefined });
   };
   const subjectLabels: Record<string, string> = { English: copy.english, Spanish: copy.spanish, Mathematics: copy.mathematics, Science: copy.science, Music: copy.music, 'Study skills': copy.studySkills };
@@ -157,6 +164,7 @@ export default function HomeScreen() {
   const educationLabels = { Student: copy.educationStudent, 'Bachelor’s': copy.bachelors, 'Master’s': copy.masters, Doctorate: copy.doctorate };
 
   useEffect(() => {
+    if (focused) return;
     if (!publicConfig) {
       setResourceError(copy.libraryConfig);
       setResourcesLoading(false);
@@ -173,7 +181,7 @@ export default function HomeScreen() {
       })
       .catch(() => setResourceError(copy.libraryFailed))
       .finally(() => setResourcesLoading(false));
-  }, [copy]);
+  }, [copy,focused]);
 
   const loadMoreExams = async () => {
     if (examLoadingMore || !examHasMore) return;
@@ -245,12 +253,13 @@ export default function HomeScreen() {
     requestAnimationFrame(() => pageRef.current?.scrollTo({ y: Math.max(0, toolsY.current + y - 16), animated: true }));
   };
 
+  const canonical = 'https://app.masterclassio.com/' + (selected ? 'learn/'+selected.kind+'-'+selected.id : '');
   return (
     <>
       <Head>
-        <title>{copy.metaTitle}</title>
+        <title>{selected ? copy[RESOURCE_META[selected.kind].label]+' | Master Classio' : copy.metaTitle}</title>
         <meta name="description" content={copy.metaDescription} />
-        <link rel="canonical" href="https://app.masterclassio.com/" />
+        <link rel="canonical" href={canonical} />
         <meta property="og:site_name" content="Master Classio" />
         <meta property="og:image" content="https://app.masterclassio.com/logo_classio_light.png" />
         <meta property="og:image:alt" content="Master Classio" />
@@ -261,7 +270,7 @@ export default function HomeScreen() {
           publisher: { '@type': 'Organization', name: 'Master Classio', url: 'https://masterclassio.com/' },
         })}</script>
         <meta property="og:type" content="website" />
-        <meta property="og:url" content="https://app.masterclassio.com/" />
+        <meta property="og:url" content={canonical} />
         <meta property="og:title" content={copy.metaTitle} />
         <meta property="og:description" content={copy.metaDescription} />
       </Head>
@@ -276,14 +285,14 @@ export default function HomeScreen() {
               <Image accessibilityLabel="Master Classio" resizeMode="contain" source={require('../../assets/images/classio-logo.png')} style={styles.logo} />
               <View style={[styles.headerActions, compact && styles.headerActionsCompact]}>
                 <PreferenceSwitcher />
-                {!compact ? <Pressable onPress={() => pageRef.current?.scrollTo({ y: resourcesY.current, animated: true })}><Text style={styles.headerLink}>{t('public.exploreResources')}</Text></Pressable> : null}
-                {!compact ? <Pressable onPress={() => pageRef.current?.scrollTo({ y: goalY.current, animated: true })}><Text style={styles.headerLink}>{t('public.incomePlanner')}</Text></Pressable> : null}
+                {!compact && !focused ? <Pressable onPress={() => pageRef.current?.scrollTo({ y: resourcesY.current, animated: true })}><Text style={styles.headerLink}>{t('public.exploreResources')}</Text></Pressable> : null}
+                {!compact && !focused ? <Pressable onPress={() => pageRef.current?.scrollTo({ y: goalY.current, animated: true })}><Text style={styles.headerLink}>{t('public.incomePlanner')}</Text></Pressable> : null}
                 <Pressable onPress={() => router.push('/sign-in')} style={styles.signInButton}><Text style={styles.signInText}>{t('auth.signIn')}</Text></Pressable>
               </View>
             </>}
           </View>
 
-          <View style={[styles.hero, compact && styles.heroCompact]}>
+          {!focused && <View style={[styles.hero, compact && styles.heroCompact]}>
             <View style={[styles.heroCopy, compact && styles.heroCopyCompact]}>
               <View style={styles.livePill}><View style={styles.liveDot} /><Text style={styles.liveText}>{copy.heroEyebrow}</Text></View>
               <Text style={[styles.heroTitle, compact && styles.heroTitleCompact]}>{copy.heroTitle}</Text>
@@ -310,14 +319,14 @@ export default function HomeScreen() {
                 <Pressable onPress={() => router.push('/sign-in')} style={styles.studentPreviewAction}><Text style={styles.studentPreviewActionText}>{copy.findTeacher} →</Text></Pressable>
               </View>}
             </View>
-          </View>
+          </View>}
 
           <View style={styles.section} onLayout={(event) => {
             const initialLayout = resourcesY.current === 0;
             resourcesY.current = event.nativeEvent.layout.y;
-            if (initialLayout && selectedResourceKey) scrollToResource();
+            if (!focused && initialLayout && selectedResourceKey) scrollToResource();
           }}>
-            <SectionHeading eyebrow={copy.libraryEyebrow} title={audienceView === 'teacher' ? copy.libraryTeacherTitle : copy.libraryTitle} body={copy.libraryBody} />
+            {!focused && <SectionHeading eyebrow={copy.libraryEyebrow} title={audienceView === 'teacher' ? copy.libraryTeacherTitle : copy.libraryTitle} body={copy.libraryBody} />}
             {selected ? <>
               <View style={styles.resourceNavigation}>
                 <View style={styles.audienceSwitch}><Choice active={audienceView === 'teacher'} onPress={() => selectAudience('teacher')}>{copy.teacherCardEyebrow}</Choice><Choice active={audienceView === 'student'} onPress={() => selectAudience('student')}>{copy.studentCardEyebrow}</Choice></View>
@@ -336,7 +345,7 @@ export default function HomeScreen() {
             {resourceError ? <View style={styles.notice}><Text style={styles.noticeTitle}>{copy.libraryUnavailable}</Text><Text style={styles.muted}>{resourceError}</Text></View> : null}
             {!resourcesLoading && !resourceError && visibleResources.length === 0 ? <View style={styles.notice}><Text style={styles.noticeTitle}>{copy.noMatches}</Text><Text style={styles.muted}>{copy.noMatchesBody}</Text></View> : null}
             <View style={styles.resourceGrid}>
-              {pagedResources.map((item) => <View key={`${item.kind}-${item.id}`} style={styles.resourceSlot}><ResourceShowcaseCard compact item={item} onPress={() => router.setParams({ resourceKind: item.kind, resourceId: item.id })} description={item.description || item.topic || copy.resourceFallback} eyebrow={copy[RESOURCE_META[item.kind].label]} /></View>)}
+              {pagedResources.map((item) => <View key={`${item.kind}-${item.id}`} style={styles.resourceSlot}><ResourceShowcaseCard compact item={item} onPress={() => router.setParams({ resourceKind: item.kind, resourceId: item.id, audience: audienceView })} description={item.description || item.topic || copy.resourceFallback} eyebrow={copy[RESOURCE_META[item.kind].label]} /></View>)}
             </View>
             <Pagination page={resourcePage} totalPages={totalResourcePages} totalItems={visibleResources.length} onPageChange={setResourcePage} />
             {kind === 'exam' && examHasMore ? <Pressable accessibilityRole="button" disabled={examLoadingMore} onPress={() => void loadMoreExams()} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>{examLoadingMore ? copy.libraryLoading : copy.libraryMoreExams}</Text></Pressable> : null}
@@ -344,6 +353,7 @@ export default function HomeScreen() {
             </>}
           </View>
 
+          {!focused && <>
           <View style={[styles.section, compact && styles.sectionCompact]} onLayout={(event) => { toolsY.current = event.nativeEvent.layout.y; }}>
             <SectionHeading eyebrow={copy.toolsEyebrow} title={copy.toolsTitle} body={copy.toolsBody} />
             <View style={styles.cardGrid}>
@@ -384,6 +394,7 @@ export default function HomeScreen() {
 
 
           <View style={styles.finalCta}><Text style={styles.finalEyebrow}>{copy.finalEyebrow}</Text><Text style={[styles.finalTitle, compact && styles.finalTitleCompact]}>{copy.finalTitle}</Text><Text style={styles.finalBody}>{copy.finalBody}</Text><Pressable onPress={() => router.push('/sign-in')} style={styles.lightButton}><Text style={styles.lightButtonText}>{copy.finalAction}</Text></Pressable></View>
+          </>}
           <View style={styles.footer}><Text style={styles.footerBrand}>CLASSIO</Text><Text style={styles.footerText}>{copy.footer}</Text><Pressable accessibilityRole="link" onPress={() => void Linking.openURL(legalAgreementUrl(language, 'terms'))}><Text style={styles.footerLegal}>{t('legal.terms')}</Text></Pressable><Pressable accessibilityRole="link" onPress={() => void Linking.openURL(privacyNoticeUrl(language, 'website'))}><Text style={styles.footerLegal}>{t('legal.privacyNotice')}</Text></Pressable><Pressable accessibilityRole="link" onPress={() => void Linking.openURL(storageNoticeUrl(language))}><Text style={styles.footerLegal}>{t('legal.storageDetails')}</Text></Pressable></View>
         </SafeAreaView>
       </ScrollView>

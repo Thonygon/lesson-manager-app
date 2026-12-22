@@ -18,6 +18,8 @@ const clean = (value: unknown) => typeof value === 'string' ? value.trim().repla
 const validId = /^(?:[1-9]\d{0,18}|[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12})$/;
 const headers = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' };
 const missing = () => new Response('Page unavailable', { status: 404, headers });
+const viewer = (kind: Kind, id: string, audience: 'teacher' | 'student' = 'teacher') =>
+  '/?resourceKind='+kind+'&amp;resourceId='+id+'&amp;audience='+audience;
 const link = (slug: string, label: string) => '<a href="/learn/' + slug + '">' + escapeHtml(label) + '</a>';
 
 import software from '../../lib/software-pages.json';
@@ -34,6 +36,7 @@ function page(slug: string, title: string, intro: string, content: string, type 
     '<link rel="alternate" hreflang="'+code+'" href="'+origin+'/learn/'+path+'">').join('') : '';
   const url = origin + '/learn/' + slug;
   const json = JSON.stringify({ '@context': 'https://schema.org', '@type': type, name: title, description: intro, url, inLanguage: lang, ...education,
+    ...(primaryAction ? { image:origin+'/learn/cover-'+slug, isAccessibleForFree:true, mainEntityOfPage:url } : {}),
     publisher: { '@type': 'Organization', name: 'Master Classio', url: 'https://masterclassio.com/' } }).replaceAll('<', '\\u003c');
   const heading = escapeHtml(title);
   const context = [education.educationalLevel,education.teaches,education.learningResourceType]
@@ -87,6 +90,11 @@ async function rows(kind: Kind, id?: string, offset = 0, idsOnly = false, artwor
   if (!key || !base) throw Error('Missing configuration');
   const [table,, extra] = kinds[kind];
   const fields = ['id','title','subject',kind === 'exam' ? 'level' : 'level_or_band'];
+  // Allow only learner-facing text. Never select an entire assessment or answer key.
+  if (id && kind === 'worksheet') fields.push('directions:worksheet_json->>instructions','prompt:worksheet_json->questions->>0');
+  if (id && kind === 'plan') fields.push('directions:plan_json->>objective');
+  if (id && kind === 'exam') fields.push('directions:exam_data->>instructions');
+  if (id && kind === 'oral_presentation') fields.push('directions:oral_data->>student_instructions');
   if (id && kind === 'program') fields.push('total_units','total_topics');
   if (id && kind === 'exam') fields.push('exercise_types');
   if (id) fields.push('learner_stage', extra, ...(kind === 'program' ? [] : ['topic']));
@@ -244,12 +252,12 @@ function resourceCard(kind: Kind, item: {slug:string;title:string;subject:string
   const subject = escapeHtml(item.subject.replaceAll('_',' ').replace(/^./, c => c.toUpperCase()));
   const level = escapeHtml(item.level.toUpperCase());
   return `<li data-format="${label}" data-subject="${subject}" data-level="${level}">
-    <a href="/learn/${item.slug}">
+    <a href="${viewer(kind,item.slug.slice(kind.length+1))}">
       <img data-cover loading="lazy" decoding="async" src="/learn/thumb-${item.slug}" alt="" width="320" height="180">
       <small><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${symbols[kind]}"/></svg>${label}</small>
       <bdi>${escapeHtml(item.title)}</bdi>
       <span class="card-meta">${[subject,level].filter(Boolean).join(' · ')}</span>
-    </a></li>`;
+    </a><a class="resource-info" href="/learn/${item.slug}" aria-label="Details · ${escapeHtml(item.title)}">Details</a></li>`;
 }
 
 async function directory(kind: Kind, idsOnly: boolean) {
@@ -417,7 +425,7 @@ export async function GET(request: Request) {
     const other = tutoring.find(item => item.lang === lang && item.slug !== slug);
     return page(slug,title,intro,`<nav>${link(variants.en,'English')}${link(variants.es,'Español')}${link(variants.tr,'Türkçe')}</nav>
       <section><h2>${sample} · ${topic}</h2><strong lang="${file.startsWith('english') ? 'en' : 'es'}">${example}</strong><p>${task}</p>
-      <a href="/practice/${file}.html">${worksheet}</a></section>
+      <a href="${viewer('worksheet',file.startsWith('english') ? '85' : '65')}">${worksheet} · ${file.startsWith('english') ? 'Daily Routines and Times of Day' : 'Saludos y Despedidas en el Café'}</a></section>
       <aside><h2>${heading}</h2><p>${details}</p>
       <a href="mailto:info@masterclassio.com?subject=${encodeURIComponent(title+' · Classio web')}&amp;body=${encodeURIComponent(message)}">${action} · info@masterclassio.com</a></aside>
       <nav><a href="https://masterclassio.com/education/?lang=${lang}">${lang === 'tr' ? 'Öğretmen bul' : lang === 'es' ? 'Buscar docente' : 'Find a teacher'}</a>${other ? link(other.slug,other.title) : ''}</nav>`, 'WebPage',lang);
@@ -469,7 +477,7 @@ export async function GET(request: Request) {
     if (split < 1 || !Object.hasOwn(kinds,kind) || !validId.test(id)) return missing();
     const [row] = await rows(kind,id);
     if (!row) return missing();
-    const [,label,extra,tip] = kinds[kind];
+    const [,label,extra] = kinds[kind];
     const title = clean(row.title) || clean(row.topic) || label;
     const level = clean(row.level || row.level_or_band);
     const subject = clean(row.subject);
@@ -480,42 +488,42 @@ export async function GET(request: Request) {
     const counts = kind === 'program' ? [['Units',row.total_units],['Topics',row.total_topics]]
       .filter(([,n]) => typeof n === 'number' && n > 0).map(([name,n]) => name + ': ' + n).join(' · ') : '';
     const exercises = Array.isArray(row.exercise_types) ? row.exercise_types.map(readable).filter(Boolean).slice(0,8).join(', ') : '';
-    const focus = '<bdi>' + escapeHtml(topic) + '</bdi>';
-    const activities = {
-      program: ['Choose a starting point', 'Write one question about '+focus+' that you want to answer. Find the unit that addresses it. After that unit, answer without looking and identify what to revisit.'],
-      plan: ['Exit ticket', 'Ask learners to explain '+focus+' in one sentence, give an example and write a question for the next lesson. Use the questions to plan your review.'],
-      worksheet: ['Try it in pairs', 'Before opening the worksheet, write two examples related to '+focus+'. After the first task, trade examples and explain how each one fits the task.'],
-      exam: ['Review after the exam', 'For each missed question on '+focus+', write the reason for your first choice and the clue you missed. Try a similar question the following day.'],
-      video: ['Watch with a purpose', 'What do you already know about '+focus+'? Pause halfway and predict what comes next. At the end, note one detail that confirmed or changed your prediction.'],
-      oral_presentation: ['Rehearsal prompt', 'Introduce '+focus+' in one sentence. Give a concrete example, explain why it matters and finish with a question for your audience.'],
-    };
     const workshop = (subject+'-'+level).toLowerCase();
     const combined = Object.hasOwn(workshops,workshop) ? link(workshop,workshopTitle(workshop)) : '';
     const guide = Object.entries(guides).find(([,copy]) => copy[1] === kind);
     const tool = guide ? link(guide[0],guide[1][0]) : link('ai-lesson-planner','Plan a lesson');
     const related = [subject,level].map(value => value.toLowerCase()).filter(value => Object.hasOwn(collections,value))
       .map(value => link(value,collections[value as keyof typeof collections][0])).join('');
-    const [activity,task] = activities[kind];
     const detail = kind === 'plan' ? readable(lessonPurposeOption(clean(row[extra])))
       : ['worksheet','exam','oral_presentation'].includes(kind) ? readable(row[extra]) : clean(row[extra]);
     const facts = [...new Set([topic,detail,counts,exercises])].filter(x => x && x.toLowerCase() !== title.toLowerCase());
     const labelText = [level,readable(subject),label.toLowerCase()].filter(Boolean).join(' ');
     const purpose = {
       program:'Explore the units and choose a starting point for your learning plan.',
-      plan:'See the teaching focus and try an exit question with your class.',
-      worksheet:'Try a paired activity and open the full worksheet in Master Classio.',
+      plan:'Open the full lesson plan or preview the material for students.',
+      worksheet:'Open the worksheet in teacher view for PDF and Word downloads or practise as a student.',
       exam:'Review the assessment format and open the exam in Master Classio.',
-      video:'Try a listening prompt before you watch the video.',
-      oral_presentation:'Try a speaking prompt and prepare your presentation.',
+      video:'Watch the video in Master Classio.',
+      oral_presentation:'Open the speaking activity and prepare your presentation.',
     }[kind];
-    const excerpt = labelText+' on '+topic.replace(/[.!?]+$/,'')+'. '+purpose;
+    const publicText = (value: unknown) => {
+      const text = clean(value);
+      return /^(?:[\[{]|data:|https?:|[a-z]+_[a-z_]+$)/i.test(text) ? '' : text;
+    };
+    const directions = publicText(row.directions);
+    const prompt = kind === 'worksheet' ? publicText(row.prompt) : '';
+    const previewHtml = directions || prompt
+      ? '<section><h2>'+(kind === 'plan' ? 'Lesson objective' : 'Instructions')+'</h2>'+
+        (directions ? '<p dir="auto">'+escapeHtml(directions)+'</p>' : '')+
+        (prompt ? '<p dir="auto"><strong>First question</strong> · '+escapeHtml(prompt)+'</p>' : '')+'</section>' : '';
+    const excerpt = labelText+' on '+topic.replace(/[.!?]+$/,'')+'. '+(directions || purpose);
     const intro = excerpt.length <= 160 ? excerpt : excerpt.slice(0,160).replace(/\s+\S*$/,'')+'…';
     const more = relatedMaterials(kind,id,subject,level,title,topic);
     const summary = facts.map(x => '<p dir="auto">'+escapeHtml(x)+'</p>').join('');
     const lesson = tutoring.find(item => item.lang === 'en' && item.slug === 'private-'+subject.toLowerCase()+'-lessons-istanbul');
     const support = '<section><h2>Practise with a teacher</h2><nav><a href="https://masterclassio.com/education/">Find a teacher</a>'+
       (lesson ? link(lesson.slug,lesson.title) : '')+'</nav></section>';
-    return page(slug,title,intro,`${summary ? '<section><h2>'+label+' overview</h2>'+summary+'</section>' : ''}<aside><h2>${activity}</h2><p>${task}</p></aside><section><h2>Teaching tip</h2>${tip}</section><!--recommendations--><nav>${combined}${related}${link(kind,'Browse similar materials')}${tool}</nav>${support}`, 'LearningResource', 'en', { learningResourceType: label, ...(subject ? { teaches: subject.replace(/^./,c => c.toUpperCase()) } : {}), ...(level ? { educationalLevel: level } : {}), about: topic }, info, `<a class="action" href="/?resourceKind=${kind}&amp;resourceId=${id}">Open this resource in Master Classio</a>`,more);
+    return page(slug,title,intro,`${summary ? '<section><h2>'+label+' overview</h2>'+summary+'</section>' : ''}${previewHtml}<!--recommendations--><nav>${combined}${related}${link(kind,'Browse similar materials')}${tool}</nav>${support}`, 'LearningResource', 'en', { learningResourceType: label, ...(subject ? { teaches: subject.replace(/^./,c => c.toUpperCase()) } : {}), ...(level ? { educationalLevel: level } : {}), about: topic }, info, `<a class="action" href="${viewer(kind,id)}">Teacher view</a><a href="${viewer(kind,id,'student')}">Student view</a>`,more);
   } catch {
     return new Response('Temporarily unavailable', { status: 503, headers: { ...headers,'Retry-After':'60' } });
   }

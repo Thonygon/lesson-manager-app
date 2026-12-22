@@ -69,3 +69,7 @@ main{position:relative;z-index:1;padding-bottom:48px}
 .finder~section li img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;background:var(--canvas);border-radius:12px}
 .hero img{border-radius:20px}
 @media print{#classio-live-background,.site-header,.site-footer{display:none!important}main{padding:0}}
+
+.finder~section li[data-format]{display:flex;flex-direction:column}
+.finder~section li[data-format]>a:first-child{flex:1;height:auto;border-radius:16px 16px 0 0}
+.finder~section li a.resource-info{height:auto;min-height:44px;padding:10px 20px;border-radius:0 0 16px 16px;border-top:0;color:var(--primary);font-size:14px;justify-content:center}

@@ -58,7 +58,7 @@ global.fetch = async input => {
   }
   const count = url.pathname.endsWith('/worksheets') && !id && url.searchParams.get('offset') === '0' ? 500 : 1;
   return Response.json(Array.from({length:count},(_,i)=>({
-    subject: i % 2 ? 'English' : 'english', level_or_band: 'A2', learner_stage: 'upper_secondary', worksheet_type: 'error_correction', lesson_purpose: id === 'eq.6' ? 'review_topic' : 'discussion_exploration', topic: 'Travel & food', total_units: 4, id: Number(url.searchParams.get('offset')) + i + 1, title:'</script><script>alert(1)</script>', author_name:'private-author-fixture',
+    directions:'Read the passage.',prompt:'What time does Maria get up?',subject: i % 2 ? 'English' : 'english', level_or_band: 'A2', learner_stage: 'upper_secondary', worksheet_type: 'error_correction', lesson_purpose: id === 'eq.6' ? 'review_topic' : 'discussion_exploration', topic: 'Travel & food', total_units: 4, id: Number(url.searchParams.get('offset')) + i + 1, title:'</script><script>alert(1)</script>', author_name:'private-author-fixture',
   })));
 };
 async function test() {
@@ -97,8 +97,8 @@ async function test() {
   assert.equal(seen.length,0);
   for (const slug of ['english','a2']) {
     const html = await (await run(slug)).text();
-    assert.ok(html.includes('/learn/worksheet-1"') && html.includes('/learn/worksheet-2"'));
-    assert.ok(html.includes('/learn/worksheet-501"'));
+    assert.ok(html.includes('/?resourceKind=worksheet&amp;resourceId=1&amp;audience=teacher"') && html.includes('/?resourceKind=worksheet&amp;resourceId=2&amp;audience=teacher"'));
+    assert.ok(html.includes('/?resourceKind=worksheet&amp;resourceId=501&amp;audience=teacher"'));
   }
   for (const [slug,lang] of [['ai-exam-generator','en'],['generador-de-examenes-ia','es'],['yapay-zeka-sinav-hazirlama','tr']]) {
     const html = await (await run(slug)).text();
@@ -151,13 +151,15 @@ async function test() {
       const slug = subject+'-'+level;
       assert.ok(xml.includes('/learn/'+slug+'</loc>') && library.includes('/learn/'+slug+'"'));
       const page = await (await run(slug)).text();
-      assert.equal(page.includes('/learn/worksheet-501"'),slug === 'english-a2');
+      assert.equal(page.includes('/?resourceKind=worksheet&amp;resourceId=501&amp;audience=teacher"'),slug === 'english-a2');
       assert.ok(page.includes('<strong lang='));
       assert.equal(page.includes('class="finder screen"'),slug === 'english-a2');
       if (level.startsWith('c')) assert.ok(page.includes('Check your response'));
     }
   }
   const detail = await (await run('worksheet-1')).text();
+  assert.ok(detail.includes('What time does Maria get up?') && detail.includes('Read the passage.'));
+  assert.ok(cards.includes('href="/learn/worksheet-1"'));
   assert.ok(detail.includes('/learn/english-a2"') && detail.includes('A2 English Worksheet'));
   assert.ok(detail.includes('Upper secondary') && detail.includes('Error correction'));
   assert.ok(!detail.includes('upper_secondary') && !detail.includes('error_correction'));
@@ -174,7 +176,7 @@ async function test() {
       const page = await (await run(path)).text();
       assert.ok(page.includes('<html lang="'+language+'">'));
       assert.ok(page.includes('mailto:info@masterclassio.com?subject='));
-      assert.ok(page.includes('/practice/'+subject+'-'));
+      assert.ok(page.includes('resourceKind=worksheet&amp;resourceId='+(subject === 'english' ? '85' : '65')+'&amp;audience=teacher'));
       for (const [tag] of variants) assert.ok(page.includes(tag));
     }
   }
@@ -186,7 +188,8 @@ async function test() {
     const html = await res.text();
     assert.ok(!html.includes('<script>alert') && !html.includes('private-author-fixture'));
     assert.ok(html.split('<main>')[1].split('</header>')[0].includes('/?resourceKind='+kind+'&amp;resourceId=1'));
-    assert.equal(html.split('Open this resource in Master Classio').length,2);
+    for (const audience of ['teacher','student']) assert.ok(html.includes('/?resourceKind='+kind+'&amp;resourceId=1&amp;audience='+audience));
+    assert.ok(!html.includes('Teaching tip'));
     assert.ok(html.includes('Travel &amp; food'));
     if (kind === 'program') assert.ok(html.includes('Units: 4'));
     const schema = JSON.parse(html.split('application/ld+json">')[1].split('</script>')[0]);
@@ -222,7 +225,7 @@ async function test() {
   assert.equal((await run('thumb-plan-7')).status,404);
   const reader = (await run('worksheet-9')).body.getReader();
   const first = Buffer.from((await reader.read()).value).toString();
-  assert.ok(first.includes('Teaching tip') && !first.includes('City walks'));
+  assert.ok(first.includes('Teacher view') && !first.includes('City walks'));
   await new Promise(resolve => setImmediate(resolve));
   releasePeers();
   const last = Buffer.from((await reader.read()).value).toString();
@@ -246,7 +249,8 @@ async function test() {
       }
       continue;
     }
-    assert.doesNotMatch(projection,/\*|email|author|student|answer|_json/);
+    const basic = projection.split(',').filter(field=>!['directions:worksheet_json->>instructions','prompt:worksheet_json->questions->>0','directions:plan_json->>objective','directions:exam_data->>instructions','directions:oral_data->>student_instructions'].includes(field));
+    assert.doesNotMatch(basic.join(','),/\*|email|author|student|answer|_json|exam_data|oral_data/);
   }
   console.log('All six categories, visibility filters, pagination, HTML escaping and failure handling passed.');
 }
