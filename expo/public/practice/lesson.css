@@ -37,11 +37,11 @@ ol li::marker{color:var(--primary);font-weight:bold}
 .finder label,.finder output{grid-column:1/-1}
 .finder label{font-weight:700}
 .finder input{min-width:0;background:var(--canvas)}
-.finder~section ul,.tiles{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px;padding:0;margin:0}
-.finder~section li{margin:0}
-.finder~section li a,.tiles a{display:flex;flex-direction:column;gap:10px;padding:20px;height:100%;border:1px solid var(--line);border-radius:16px;background:var(--canvas);color:var(--ink)}
-.finder~section a:hover,.tiles a:hover{background:var(--soft);border-color:var(--primary)}
-.finder~section small{color:var(--green);letter-spacing:.09em;text-transform:uppercase;font-size:12px}
+.resource-group ul,.tiles{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px;padding:0;margin:0}
+.resource-group li{margin:0}
+.resource-group li a,.tiles a{display:flex;flex-direction:column;gap:10px;padding:20px;height:100%;border:1px solid var(--line);border-radius:16px;background:var(--canvas);color:var(--ink)}
+.resource-group a:hover,.tiles a:hover{background:var(--soft);border-color:var(--primary)}
+.resource-group small{color:var(--green);letter-spacing:.09em;text-transform:uppercase;font-size:12px}
 @media(max-width:760px){
  .hero{display:block}.hero img{max-height:190px;margin-top:18px}
 }
@@ -49,13 +49,13 @@ ol li::marker{color:var(--primary);font-weight:bold}
 .facets{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px}
 .facets:empty{display:none}
 .facets select{font:inherit;min-width:0;max-width:100%;flex:1 1 160px;color:var(--ink);background:var(--canvas);border:1px solid var(--line);border-radius:12px;padding:10px}
-.finder~section small{display:flex;align-items:center;gap:10px}
-.finder~section svg{background:var(--mint);padding:8px;width:38px;height:38px;border-radius:12px}
-.finder~section :is([data-format="Worksheet"],[data-format="Video"],[data-format="Lesson plan"]) small{color:var(--primary)}
-.finder~section small svg{background:color-mix(in srgb,currentColor 10%,transparent)}
-.finder~section li a{background:var(--surface);gap:14px}
-.finder~section li a:hover{background:var(--soft);text-decoration:none}
-.finder~section bdi{font-size:18px;line-height:1.35;letter-spacing:-.02em}
+.resource-group small{display:flex;align-items:center;gap:10px}
+.resource-group svg{background:var(--mint);padding:8px;width:38px;height:38px;border-radius:12px}
+.resource-group :is([data-format="Worksheet"],[data-format="Video"],[data-format="Lesson plan"]) small{color:var(--primary)}
+.resource-group small svg{background:color-mix(in srgb,currentColor 10%,transparent)}
+.resource-group li a{background:var(--surface);gap:14px}
+.resource-group li a:hover{background:var(--soft);text-decoration:none}
+.resource-group bdi{font-size:18px;line-height:1.35;letter-spacing:-.02em}
 .card-meta{margin-top:auto;color:var(--muted);font-size:14px;font-weight:400}
 .card-meta::after{content:'→';float:right;color:var(--primary);font-weight:700}
 .share .action{max-width:100%}
@@ -66,10 +66,31 @@ main{position:relative;z-index:1;padding-bottom:48px}
 .site-header button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .site-header .brand strong,.site-footer .brand strong{color:inherit}
 .site-header .brand,.site-footer .brand,.site-header a,.site-footer a{color:inherit}
-.finder~section li img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;background:var(--canvas);border-radius:12px}
+.resource-group li img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;background:var(--canvas);border-radius:12px}
 .hero img{border-radius:20px}
 @media print{#classio-live-background,.site-header,.site-footer{display:none!important}main{padding:0}}
 
-.finder~section li[data-format]{display:flex;flex-direction:column}
-.finder~section li[data-format]>a:first-child{flex:1;height:auto;border-radius:16px 16px 0 0}
-.finder~section li a.resource-info{height:auto;min-height:44px;padding:10px 20px;border-radius:0 0 16px 16px;border-top:0;color:var(--primary);font-size:14px;justify-content:center}
+.resource-group li[data-format]{display:flex;flex-direction:column}
+.resource-group li[data-format]>a:first-child{flex:1;height:auto;border-radius:16px 16px 0 0}
+.resource-group li a.resource-info{height:auto;min-height:44px;padding:10px 20px;border-radius:0 0 16px 16px;border-top:0;color:var(--primary);font-size:14px;justify-content:center}
+
+@media screen {
+  main>header.compact-intro{padding-block:clamp(20px,3vw,40px) 8px}
+  main>header.hero{padding-block:clamp(20px,3vw,36px);gap:24px}
+  main>header.hero h1{font-size:clamp(28px,3.2vw,44px);text-wrap:balance}
+  main>header.hero img{max-height:250px}
+  main>header.compact-intro h1{font-size:clamp(30px,3.6vw,48px)}
+  main nav a,main .share button,main .finder>button{display:inline-flex;align-items:center;justify-content:center;text-align:center;min-height:46px;font:700 1rem/1.35 ClassioSans,system-ui,sans-serif;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:13px;padding:11px 16px}
+  main nav a:hover,main .share button:hover,main .finder>button:hover{background:var(--soft);border-color:var(--primary);text-decoration:none}
+  main .share [role=status]:empty{display:none}
+  main>.resource-group{background:none;border:0;box-shadow:none;padding:0;margin-block:28px}
+  main .related-cards{grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr))}
+  main li[data-format] small{font-size:.875rem;letter-spacing:.04em}
+  main>img{border-radius:20px}
+  @media(max-width:600px){
+    main>header.hero img{max-height:160px}
+    main nav.share{gap:8px}
+    main nav.share>a,main nav.share>button{flex:1 0 auto;font-size:.875rem;padding-inline:10px}
+    main nav.share [role=status]{width:100%}
+  }
+}

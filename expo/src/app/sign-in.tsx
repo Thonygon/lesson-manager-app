@@ -123,6 +123,12 @@ export default function SignInScreen() {
 
   if (!loading && user && !submitting) return <Redirect href={(accountDeletion ? '/account-deletion' : requiresRoleSelection(profile) ? '/choose-role' : afterSignIn()) as Href} />;
 
+  const publicLink = {
+    display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+    font: '700 16px/1.35 ClassioSans, system-ui, sans-serif', textDecoration: 'none',
+    backgroundColor: colors.surface, color: colors.ink, border: '1px solid '+colors.line,
+    borderRadius: 13, padding: '11px 16px', minHeight: 46, boxSizing: 'border-box',
+  } as const;
   const [description, library, teachers] = {
     en: ['Sign in to your Master Classio account to see your lesson calendar, assignments and saved resources. Teachers and students use the same sign-in page.', 'Browse resources', 'Find a teacher'],
     es: ['Inicia sesión en Master Classio para gestionar clases, tareas y materiales. Explora recursos públicos o busca un docente sin iniciar sesión.', 'Explorar recursos', 'Buscar docente'],
@@ -145,7 +151,7 @@ export default function SignInScreen() {
         <meta property="og:description" content={description} />
         <meta property="og:image" content="https://app.masterclassio.com/logo_classio_light.png" />
       </Head>
-      <View style={styles.topbar}><Pressable onPress={() => router.push('/')}><Image source={require('../../assets/images/classio-logo.png')} resizeMode="contain" style={styles.logo} /></Pressable><View style={styles.topbarActions}><PreferenceSwitcher /><BackLink label={t('auth.explore')} onPress={() => router.push('/')} /></View></View>
+      <View style={styles.topbar}><Pressable accessibilityRole="link" accessibilityLabel="Master Classio" onPress={() => router.push('/')}><Image source={require('../../assets/images/classio-logo.png')} resizeMode="contain" style={styles.logo} /></Pressable><View style={styles.topbarActions}><PreferenceSwitcher /><BackLink label={t('auth.explore')} onPress={() => router.push('/')} /></View></View>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.layout, compact && styles.layoutCompact]}>
         {!compact ? <View style={styles.story}>
           <Text style={styles.storyEyebrow}>{t('auth.eyebrow')}</Text><Text style={styles.storyTitle}>{t('auth.storyTitle')}</Text><Text style={styles.storyBody}>{t('auth.storyBody')}</Text>
@@ -173,8 +179,8 @@ export default function SignInScreen() {
       </KeyboardAvoidingView>
       {Platform.OS === 'web' && mode === 'sign-in' && (
         <nav style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 20, padding: 16 }}>
-          <a style={{color: colors.primary, fontFamily: "system-ui, sans-serif", fontWeight: 600, textDecoration: "none"}} href="https://masterclassio.com/resources/">{library}</a>
-          <a style={{color: colors.primary, fontFamily: "system-ui, sans-serif", fontWeight: 600, textDecoration: "none"}} href={'https://masterclassio.com/education/?lang=' + language}>{teachers}</a>
+          <a style={publicLink} href="https://masterclassio.com/resources/">{library}</a>
+          <a style={publicLink} href={'https://masterclassio.com/education/?lang=' + language}>{teachers}</a>
         </nav>
       )}
     </SafeAreaView>

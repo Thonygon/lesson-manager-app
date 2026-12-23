@@ -114,7 +114,7 @@ async function test() {
   assert.ok(!xml.includes('/learn/library</loc>') && xml.includes('/learn/topics</loc>'));
   for (const [id,label] of [['1','Discussion and exploration'],['6','Review topic']]) {
     const html = await (await run('plan-'+id)).text();
-    assert.match(html, /<nav aria-label="Lesson actions" class="share screen" [^>]+><a href="[^"]+">Full lesson plan<\/a><a href="[^"]+">Student view<\/a><\/nav>/);
+    assert.match(html, /<nav aria-label="Resource actions" class="share screen" [^>]+><a href="[^"]+">Full lesson plan<\/a><a href="[^"]+">Student view<\/a><\/nav>/);
     assert.equal(html.split('>Full lesson plan</a>').length,2);
     assert.equal(html.split('data-share="Share"').length,2);
     assert.ok(html.indexOf('Examples from this lesson') < html.indexOf('data-share="Share"'));
@@ -139,9 +139,10 @@ async function test() {
   assert.equal(require('jpeg-js').decode(thumb).width,480);
   const linked = await (await run('plan-1')).text();
   assert.ok(linked.includes('More A2 English resources') && linked.includes('Travel &amp; food &lt;quiz&gt;'));
+  assert.ok(linked.includes('resourceKind=plan&amp;resourceId=21&amp;audience=teacher') && linked.includes('/learn/thumb-plan-21'));
   assert.ok(linked.indexOf('/learn/plan-21"') < linked.indexOf('/learn/plan-20"'));
   assert.ok(!linked.includes('Same resource') && !linked.includes('Wrong id'));
-  assert.equal(linked.split('City walks').length,2);
+  assert.equal(linked.split('City walks').length,3);
   const unavailable = await run('plan-8');
   assert.equal(unavailable.status,200);
   assert.ok(!(await unavailable.text()).includes('More A2 English resources'));
@@ -172,7 +173,7 @@ async function test() {
   assert.ok(!detail.includes('upper_secondary') && !detail.includes('error_correction'));
   assert.ok(detail.includes('/learn/private-english-lessons-istanbul'));
   assert.ok(detail.includes('data-share="Share"') && detail.includes('og:image'));
-  assert.ok(detail.includes('/learn/ai-worksheet-generator"'));
+  assert.ok(detail.includes('/?from=explorer&amp;tool=worksheet"'));
   for (const subject of ['english', 'spanish']) {
     const slug = 'private-'+subject+'-lessons-istanbul';
     const html = await (await run(slug)).text();
@@ -194,7 +195,10 @@ async function test() {
     assert.match(res.headers.get('cache-control'),/no-store/);
     const html = await res.text();
     assert.ok(!html.includes('<script>alert') && !html.includes('private-author-fixture'));
-    assert.equal(kind !== 'plan', html.split('<main>')[1].split('</header>')[0].includes('/?resourceKind='+kind+'&amp;resourceId=1'));
+    assert.equal(html.split('aria-label="Resource actions"').length,2);
+    assert.equal(html.split('data-share="Share"').length,2);
+    assert.ok(!html.includes('Open full ') && html.includes('>Student view</a>'));
+    assert.equal(false, html.split('<main>')[1].split('</header>')[0].includes('/?resourceKind='+kind+'&amp;resourceId=1'));
     for (const audience of ['teacher','student']) assert.ok(html.includes('/?resourceKind='+kind+'&amp;resourceId=1&amp;audience='+audience));
     assert.ok(!html.includes('Teaching tip'));
     assert.ok(html.includes('Travel &amp; food'));
@@ -232,7 +236,7 @@ async function test() {
   assert.equal((await run('thumb-plan-7')).status,404);
   const reader = (await run('worksheet-9')).body.getReader();
   const first = Buffer.from((await reader.read()).value).toString();
-  assert.ok(first.includes('Open full worksheet') && !first.includes('City walks'));
+  assert.ok(first.includes('Full worksheet') && !first.includes('City walks'));
   await new Promise(resolve => setImmediate(resolve));
   releasePeers();
   const last = Buffer.from((await reader.read()).value).toString();

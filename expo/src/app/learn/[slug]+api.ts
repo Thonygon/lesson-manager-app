@@ -51,11 +51,11 @@ function page(slug: string, title: string, intro: string, content: string, type 
     tr:['Öğretmen bul','Materyaller','Öğretmen rehberi'],
   }[lang as 'en'|'es'|'tr'];
   const picture = primaryAction ? '/learn/cover-'+slug : '/practice/catalog.jpg';
-  const art = softwarePages.some(item => item.slug === slug) ? '' :
+  const art = !primaryAction ? '' :
     `<img data-cover src="${picture}" width="1448" height="1086" alt="" fetchpriority="high">`;
-  const inlineActions = content.includes('<!--lesson-actions-->');
+  const inlineActions = content.includes('<!--resource-actions-->');
   const actionTag = inlineActions ? 'nav' : 'div';
-  const actionRow = `<${actionTag}${inlineActions ? ' aria-label="Lesson actions"' : ''} class="share screen" data-share="${share}" data-done="${done}" data-copy="${copy}">${primaryAction}</${actionTag}>`;
+  const actionRow = `<${actionTag}${inlineActions ? ' aria-label="Resource actions"' : ''} class="share screen" data-share="${share}" data-done="${done}" data-copy="${copy}">${primaryAction}</${actionTag}>`;
   const desc = escapeHtml(intro);
   const html = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -67,7 +67,7 @@ ${alternates}<link rel="canonical" href="${url}"><link rel="icon" href="/practic
 <script defer src="/practice/share.js?v=37"></script>
 <script type="application/ld+json">${json}</script></head>
 <body>${shell.header}
-<main><header class="${art ? 'hero' : ''}"><div><a class="kicker" href="https://masterclassio.com/resources/">${education.learningResourceType ? escapeHtml(education.learningResourceType) : tutoring.some(item => item.slug === slug) ? teachers : variants ? category : resources}</a><h1 dir="auto">${heading}</h1><p dir="auto">${escapeHtml(header)}</p>${inlineActions ? '' : actionRow}</div>${art}</header>${inlineActions ? content.replace('<!--lesson-actions-->', () => actionRow) : content}</main>
+<main><header class="${art ? 'hero' : 'compact-intro'}"><div><a class="kicker" href="https://masterclassio.com/resources/">${education.learningResourceType ? escapeHtml(education.learningResourceType) : tutoring.some(item => item.slug === slug) ? teachers : variants ? category : resources}</a><h1 dir="auto">${heading}</h1><p dir="auto">${escapeHtml(header)}</p>${inlineActions ? '' : actionRow}</div>${art}</header>${inlineActions ? content.replace('<!--resource-actions-->', () => actionRow) : content}</main>
 ${shell.footer}</body></html>`;
   const options = { headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' } };
   if (!recommendations) return new Response(html,options);
@@ -129,10 +129,10 @@ async function relatedMaterials(kind: Kind, id: string, subject: string, level: 
       if (!validId.test(other) || other === id || !name || seen.has(name.toLowerCase())) return [];
       seen.add(name.toLowerCase());
       const score = [...terms(name)].filter(word => focus.has(word)).length;
-      return [{score,html:link(kind+'-'+other,name)}];
+      return [{score,html:resourceCard(kind,{slug:kind+'-'+other,title:name,subject,level})}];
     }).sort((a,b)=>b.score-a.score).slice(0,3);
     const context = [level,subject.replaceAll('_',' ').replace(/^./,c=>c.toUpperCase())].join(' ');
-    return choices.length ? '<section><h2>More '+escapeHtml(context)+' resources</h2><div class="tiles">'+choices.map(x=>x.html).join('')+'</div></section>' : '';
+    return choices.length ? '<section class="resource-group"><h2>More '+escapeHtml(context)+' resources</h2><ul class="related-cards">'+choices.map(x=>x.html).join('')+'</ul></section>' : '';
   } catch {
     return '';
   }
@@ -260,7 +260,7 @@ function resourceCard(kind: Kind, item: {slug:string;title:string;subject:string
       <small><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${symbols[kind]}"/></svg>${label}</small>
       <bdi>${escapeHtml(item.title)}</bdi>
       <span class="card-meta">${[subject,level].filter(Boolean).join(' · ')}</span>
-    </a><a class="resource-info" href="/learn/${item.slug}" aria-label="Details · ${escapeHtml(item.title)}">Details</a></li>`;
+    </a><a class="resource-info" href="/learn/${item.slug}" aria-label="Preview · ${escapeHtml(item.title)}">Preview</a></li>`;
 }
 
 async function directory(kind: Kind, idsOnly: boolean) {
@@ -306,7 +306,8 @@ const lessons = {
   'istanbul-ispanyolca-ozel-ders': ['İspanyolca','İspanyolcaya yeni başlıyorsanız selamlaşma, sipariş verme ve yol sorma gibi günlük durumlarla pratik yapabilirsiniz.',
     'Kafede sipariş verme','Quisiera un café con leche, por favor. ¿Cuánto es?','Sütlü kahve yerine çay sipariş etmek için “un café con leche” ifadesini “un té” ile değiştirin. Ardından fiyatı sorun.', 'spanish-a1-cafe'],
 } as const;
-const guideLinks = Object.entries(guides).map(([slug,[name]]) => link(slug,name)).join('');
+const guideLinks = Object.values(guides).map(([name,tool]) =>
+  `<a href="/?from=explorer&amp;tool=${tool}">${escapeHtml(name)}</a>`).join('');
 const tutoring = (Object.keys(lessons) as (keyof typeof lessons)[]).flatMap(tr => {
   const [subject,intro,topic,example,task,file] = lessons[tr];
   const english = tr === 'istanbul-ingilizce-ozel-ders';
@@ -392,7 +393,7 @@ export async function GET(request: Request) {
   if (slug === 'library') return Response.redirect('https://masterclassio.com/resources/', 301);
   const toolPage = softwarePages.find(item => item.slug === slug);
   if (toolPage) {
-    const {lang, variants, copy, image} = toolPage;
+    const {lang, copy, image} = toolPage;
     const [,title,intro,example,...steps] = copy;
     const [action,library,alt] = {
       en:['Create a free account','Explore public resources','Master Classio in English'],
@@ -400,14 +401,15 @@ export async function GET(request: Request) {
       tr:['Ücretsiz hesap oluştur','Açık kaynakları incele','İngilizce Master Classio ekranı'],
     }[lang];
     const other = software[image === 1 ? 1 : 0][lang];
-    return page(slug,title,intro,`<nav>${link(variants.en,'English')}${link(variants.es,'Español')}${link(variants.tr,'Türkçe')}</nav>
+    return page(slug,title,intro,`
+      <nav><a href="/sign-in?mode=sign-up&amp;entry=${slug}">${action}</a><a href="https://masterclassio.com/resources/">${library}</a></nav>
       <img src="/practice/${image}.png" width="1270" height="760" style="width:100%;height:auto" alt="${alt} · ${escapeHtml(title)}">
       <section><h2>${escapeHtml(example)}</h2><ol>${steps.map(step => '<li>'+escapeHtml(step)+'</li>').join('')}</ol></section>
-      <nav><a href="/sign-in?mode=sign-up&amp;entry=${slug}">${action}</a><a href="https://masterclassio.com/resources/">${library}</a>${link(other[0],other[1])}</nav>`, 'WebPage', lang);
+      <nav>${link(other[0],other[1])}</nav>`, 'WebPage', lang);
   }
   const route = guideRoutes.find(item => item.slug === slug);
   if (route) {
-    const {tool,lang,variants,copy} = route;
+    const {tool,lang,copy} = route;
     const [title,intro,example,goal,...steps] = copy;
     const [action,note] = {
       en: ['Open the tool','Use this example or your own topic. Check accuracy and level before sharing.'],
@@ -415,18 +417,19 @@ export async function GET(request: Request) {
       tr: ['Aracı aç','Bu örneği kullanın veya bir konu seçin. Paylaşmadan önce içeriği ve seviyeyi kontrol edin.'],
     }[lang];
     const related = guideRoutes.filter(item => item.lang === lang && item.slug !== slug);
-    return page(slug,title,intro,`<nav>${link(variants.en,'English')}${link(variants.es,'Español')}${link(variants.tr,'Türkçe')}</nav>
+    return page(slug,title,intro,`
+      <nav><a href="/?from=explorer&amp;tool=${tool}">${action}</a></nav>
       <section><h2>${example}</h2><p>${goal}</p><ol>${steps.map(step => '<li>'+step+'</li>').join('')}</ol></section>
-      <aside><a href="/?from=explorer&amp;tool=${tool}">${action}</a><p>${note}</p></aside>
+      <p>${note}</p>
       <nav>${related.map(item => link(item.slug,item.copy[0])).join('')}</nav>`, 'WebPage',lang);
   }
   const lesson = tutoring.find(item => item.slug === slug);
   if (lesson) {
-    const { lang, variants, title, intro, topic, example, task, file } = lesson;
+    const { lang, title, intro, topic, example, task, file } = lesson;
     const [sample,worksheet,heading,details,action,greeting,...questions] = enquiries[lang];
     const message = [greeting,...questions.map(text => text+': ')].join('\r\n');
     const other = tutoring.find(item => item.lang === lang && item.slug !== slug);
-    return page(slug,title,intro,`<nav>${link(variants.en,'English')}${link(variants.es,'Español')}${link(variants.tr,'Türkçe')}</nav>
+    return page(slug,title,intro,`
       <section><h2>${sample} · ${topic}</h2><strong lang="${file.startsWith('english') ? 'en' : 'es'}">${example}</strong><p>${task}</p>
       <a href="${viewer('worksheet',file.startsWith('english') ? '85' : '65')}">${worksheet} · ${file.startsWith('english') ? 'Daily Routines and Times of Day' : 'Saludos y Despedidas en el Café'}</a></section>
       <aside><h2>${heading}</h2><p>${details}</p>
@@ -454,7 +457,7 @@ export async function GET(request: Request) {
       const groups = await Promise.all(keys.map(async kind => {
         const items = (await directory(kind,false)).filter(item => level ? item.subject === subject && item.level === level : item.subject === slug || item.level === slug);
         if (!items.length) return '';
-        return '<section><h2>'+kinds[kind][1]+' · '+items.length+'</h2><ul>'+
+        return '<section class="resource-group"><h2>'+kinds[kind][1]+' · '+items.length+'</h2><ul>'+
           items.map(item => resourceCard(kind,item)).join('')+'</ul></section>';
       }));
       const lesson = tutoring.find(item => item.lang === 'en' && item.slug === 'private-'+subject+'-lessons-istanbul');
@@ -466,13 +469,13 @@ export async function GET(request: Request) {
           link(subject,'Explore all '+(subject === 'english' ? 'English' : 'Spanish')+' resources')+
           link(level,'Browse '+level.toUpperCase()+' across languages')+'</nav></section>'
         : '<nav>'+link('topics','Explore other subjects and levels')+'</nav>';
-      return page(slug,title,intro,start+practice+help+'<aside><nav>'+collectionLinks+'</nav></aside>','CollectionPage','en',{},level ? collections[level as keyof typeof collections][1] : intro);
+      return page(slug,title,intro,(catalog ? practice+start : start+practice)+help+'<aside><nav>'+collectionLinks+'</nav></aside>','CollectionPage','en',{},level ? collections[level as keyof typeof collections][1] : intro);
     }
     if (Object.hasOwn(kinds,slug)) {
       const kind = slug as Kind;
       const items = await directory(kind,false);
-      return page(slug,kinds[kind][1]+' library','Choose a public resource to preview it and open it in Master Classio.',
-        '<nav>'+link('topics','Browse by subject and level')+'</nav>'+filterBox+'<section><ul>'+items.map(item => resourceCard(kind,item)).join('')+'</ul></section>', 'CollectionPage');
+      return page(slug,kinds[kind][1]+' library','Select a card to open the full resource or choose Preview for a quick look.',
+        '<nav>'+link('topics','Browse by subject and level')+'</nav>'+filterBox+'<section class="resource-group"><ul>'+items.map(item => resourceCard(kind,item)).join('')+'</ul></section>', 'CollectionPage');
     }
     const split = slug.indexOf('-');
     const kind = slug.slice(0,split) as Kind;
@@ -494,7 +497,7 @@ export async function GET(request: Request) {
     const workshop = (subject+'-'+level).toLowerCase();
     const combined = Object.hasOwn(workshops,workshop) ? link(workshop,workshopTitle(workshop)) : '';
     const guide = Object.entries(guides).find(([,copy]) => copy[1] === kind);
-    const tool = guide ? link(guide[0],guide[1][0]) : link('ai-lesson-planner','Plan a lesson');
+    const tool = guide ? `<a href="/?from=explorer&amp;tool=${guide[1][1]}">${escapeHtml(guide[1][0])}</a>` : '';
     const related = [subject,level].map(value => value.toLowerCase()).filter(value => Object.hasOwn(collections,value))
       .map(value => link(value,collections[value as keyof typeof collections][0])).join('');
     const detail = kind === 'plan' ? readable(lessonPurposeOption(clean(row[extra])))
@@ -518,11 +521,11 @@ export async function GET(request: Request) {
     const examples = kind === 'plan' ? [row.example1,row.example2].map(publicText).filter(Boolean) : [];
     const sample = examples.length ? '<section><h2>Examples from this lesson</h2>'+
       examples.map(text => '<p dir="auto">'+escapeHtml(text.replaceAll('->','→'))+'</p>').join('')+'</section>' : '';
-    const openLabel = kind === 'video' ? 'Watch video' : 'Open full '+label.toLowerCase();
-    const openLink = `<a class="action" href="${viewer(kind,id)}">${openLabel} →</a>`;
-    const actions = kind === 'plan'
-      ? `<a href="${viewer(kind,id)}">Full lesson plan</a><a href="${viewer(kind,id,'student')}">Student view</a>`
-      : `${openLink}<a href="${viewer(kind,id,'student')}">Open student view</a>`;
+    const openLabel = {
+      plan: 'Full lesson plan', program: 'Full program', worksheet: 'Full worksheet',
+      exam: 'Full exam', oral_presentation: 'Full presentation', video: 'Watch video',
+    }[kind];
+    const actions = `<a href="${viewer(kind,id)}">${openLabel}</a><a href="${viewer(kind,id,'student')}">Student view</a>`;
     const previewHtml = directions || prompt
       ? '<section><h2>'+(kind === 'plan' ? 'Lesson objective' : 'Instructions')+'</h2>'+
         (directions ? '<p dir="auto">'+escapeHtml(directions)+'</p>' : '')+
@@ -530,11 +533,11 @@ export async function GET(request: Request) {
     const excerpt = labelText+' on '+topic.replace(/[.!?]+$/,'')+'. '+(directions || purpose);
     const intro = excerpt.length <= 160 ? excerpt : excerpt.slice(0,160).replace(/\s+\S*$/,'')+'…';
     const more = relatedMaterials(kind,id,subject,level,title,topic);
-    const summary = facts.map(x => '<p dir="auto">'+escapeHtml(x)+'</p>').join('');
+    const summary = facts.length ? '<p dir="auto">'+facts.map(escapeHtml).join(' · ')+'</p>' : '';
     const lesson = tutoring.find(item => item.lang === 'en' && item.slug === 'private-'+subject.toLowerCase()+'-lessons-istanbul');
     const support = '<section><h2>Practise with a teacher</h2><nav><a href="https://masterclassio.com/education/">Find a teacher</a>'+
       (lesson ? link(lesson.slug,lesson.title) : '')+'</nav></section>';
-    return page(slug,title,intro,`${summary ? '<section><h2>'+label+' overview</h2>'+summary+'</section>' : ''}${previewHtml}${sample}${kind === 'plan' ? '<!--lesson-actions-->' : previewHtml || sample ? '<nav class="screen" aria-label="Full resource">'+actions+'</nav>' : ''}<!--recommendations--><nav>${combined}${related}${link(kind,'Browse similar materials')}${tool}</nav>${support}`, 'LearningResource', 'en', { learningResourceType: label, ...(subject ? { teaches: subject.replace(/^./,c => c.toUpperCase()) } : {}), ...(level ? { educationalLevel: level } : {}), about: topic }, 'Preview · '+info, actions,more);
+    return page(slug,title,intro,`${summary ? '<section><h2>'+label+' overview</h2>'+summary+'</section>' : ''}${previewHtml}${sample}<!--resource-actions--><!--recommendations--><nav>${combined}${related}${link(kind,'Browse similar materials')}${tool}</nav>${support}`, 'LearningResource', 'en', { learningResourceType: label, ...(subject ? { teaches: subject.replace(/^./,c => c.toUpperCase()) } : {}), ...(level ? { educationalLevel: level } : {}), about: topic }, 'Preview · '+info, actions,more);
   } catch {
     return new Response('Temporarily unavailable', { status: 503, headers: { ...headers,'Retry-After':'60' } });
   }

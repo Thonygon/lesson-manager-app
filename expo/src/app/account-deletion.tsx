@@ -44,7 +44,7 @@ export default function AccountDeletionScreen() {
   };
 
   return <ScrollView contentContainerStyle={styles.page}>
-    <Head><title>{t('profile.deleteTitle')} | Classio</title></Head>
+    <Head><title>{t('profile.deleteTitle')} | Master Classio</title></Head>
     <SafeAreaView style={styles.content}>
       <BackLink label={t(user ? 'nav.profile' : 'auth.explore')} onPress={() => router.replace(user ? '/profile' : '/')} />
       <PreferenceSwitcher />

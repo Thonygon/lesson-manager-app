@@ -67,8 +67,8 @@ export default function ResetPasswordScreen() {
   };
 
   return <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled"><SafeAreaView style={styles.safe}>
-    <Head><title>{t('auth.resetTitle')} | Classio</title></Head>
-    <View style={styles.topbar}><Text style={styles.brand}>Classio</Text><PreferenceSwitcher /></View>
+    <Head><title>{t('auth.resetTitle')} | Master Classio</title></Head>
+    <View style={styles.topbar}><Text style={styles.brand}>Master Classio</Text><PreferenceSwitcher /></View>
     <Panel style={styles.card}>
       <Text style={styles.title}>{t('auth.resetTitle')}</Text>
       {completed ? <><Text style={styles.body}>{t('auth.resetDone')}</Text><Button onPress={() => router.replace('/sign-in')}>{t('auth.backToSignIn')}</Button></>
@@ -89,7 +89,7 @@ export default function ResetPasswordScreen() {
 
 const styles = StyleSheet.create({
   page: { flexGrow: 1, backgroundColor: 'transparent' }, safe: { flex: 1, width: '100%', maxWidth: 640, alignSelf: 'center', paddingHorizontal: 24 },
-  topbar: { minHeight: 82, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, brand: { color: colors.primary, fontSize: 25, fontWeight: '900' },
+  topbar: { flexWrap: 'wrap', gap: 12, minHeight: 82, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, brand: { color: colors.primary, fontSize: 25, fontWeight: '900' },
   card: { gap: 14, marginTop: 72, padding: 28 }, title: { color: colors.ink, fontSize: 26, fontWeight: '900' }, body: { color: colors.muted, fontSize: 14, lineHeight: 22 },
   label: { color: colors.ink, fontSize: 12, fontWeight: '800' },
 });
