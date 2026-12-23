@@ -114,9 +114,12 @@ async function test() {
   assert.ok(!xml.includes('/learn/library</loc>') && xml.includes('/learn/topics</loc>'));
   for (const [id,label] of [['1','Discussion and exploration'],['6','Review topic']]) {
     const html = await (await run('plan-'+id)).text();
-    assert.equal(html.split('Open full lesson plan').length,3);
+    assert.equal(html.split('>Full lesson plan</a>').length,2);
+    assert.equal(html.split('data-share="Share"').length,2);
+    assert.ok(html.indexOf('Examples from this lesson') < html.indexOf('data-share="Share"'));
+    assert.match(html,/>Full lesson plan<\/a><a [^>]+>Student view<\/a>/);
     assert.ok(html.includes('Where is &lt;Anna&gt;?') && !html.includes('"private":true'));
-    assert.ok(html.includes('Open student view') && html.includes('Preview · '));
+    assert.ok(html.includes('Student view') && html.includes('Preview · '));
     assert.ok(html.includes(label) && !/discussion_exploration|review_topic/.test(html));
   }
   const original = Buffer.from(await (await run('cover-plan-7')).arrayBuffer());
@@ -190,7 +193,7 @@ async function test() {
     assert.match(res.headers.get('cache-control'),/no-store/);
     const html = await res.text();
     assert.ok(!html.includes('<script>alert') && !html.includes('private-author-fixture'));
-    assert.ok(html.split('<main>')[1].split('</header>')[0].includes('/?resourceKind='+kind+'&amp;resourceId=1'));
+    assert.equal(kind !== 'plan', html.split('<main>')[1].split('</header>')[0].includes('/?resourceKind='+kind+'&amp;resourceId=1'));
     for (const audience of ['teacher','student']) assert.ok(html.includes('/?resourceKind='+kind+'&amp;resourceId=1&amp;audience='+audience));
     assert.ok(!html.includes('Teaching tip'));
     assert.ok(html.includes('Travel &amp; food'));

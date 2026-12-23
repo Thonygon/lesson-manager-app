@@ -53,6 +53,8 @@ function page(slug: string, title: string, intro: string, content: string, type 
   const picture = primaryAction ? '/learn/cover-'+slug : '/practice/catalog.jpg';
   const art = softwarePages.some(item => item.slug === slug) ? '' :
     `<img data-cover src="${picture}" width="1448" height="1086" alt="" fetchpriority="high">`;
+  const inlineActions = content.includes('<!--lesson-actions-->');
+  const actionRow = `<div class="share screen" data-share="${share}" data-done="${done}" data-copy="${copy}">${primaryAction}</div>`;
   const desc = escapeHtml(intro);
   const html = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -64,7 +66,7 @@ ${alternates}<link rel="canonical" href="${url}"><link rel="icon" href="/practic
 <script defer src="/practice/share.js?v=37"></script>
 <script type="application/ld+json">${json}</script></head>
 <body>${shell.header}
-<main><header class="${art ? 'hero' : ''}"><div><a class="kicker" href="https://masterclassio.com/resources/">${education.learningResourceType ? escapeHtml(education.learningResourceType) : tutoring.some(item => item.slug === slug) ? teachers : variants ? category : resources}</a><h1 dir="auto">${heading}</h1><p dir="auto">${escapeHtml(header)}</p><div class="share screen" data-share="${share}" data-done="${done}" data-copy="${copy}">${primaryAction}</div></div>${art}</header>${content}</main>
+<main><header class="${art ? 'hero' : ''}"><div><a class="kicker" href="https://masterclassio.com/resources/">${education.learningResourceType ? escapeHtml(education.learningResourceType) : tutoring.some(item => item.slug === slug) ? teachers : variants ? category : resources}</a><h1 dir="auto">${heading}</h1><p dir="auto">${escapeHtml(header)}</p>${inlineActions ? '' : actionRow}</div>${art}</header>${inlineActions ? content.replace('<!--lesson-actions-->', () => actionRow) : content}</main>
 ${shell.footer}</body></html>`;
   const options = { headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' } };
   if (!recommendations) return new Response(html,options);
@@ -517,7 +519,9 @@ export async function GET(request: Request) {
       examples.map(text => '<p dir="auto">'+escapeHtml(text.replaceAll('->','→'))+'</p>').join('')+'</section>' : '';
     const openLabel = kind === 'video' ? 'Watch video' : 'Open full '+label.toLowerCase();
     const openLink = `<a class="action" href="${viewer(kind,id)}">${openLabel} →</a>`;
-    const actions = `${openLink}<a href="${viewer(kind,id,'student')}">Open student view</a>`;
+    const actions = kind === 'plan'
+      ? `<a class="action" href="${viewer(kind,id)}">Full lesson plan</a><a href="${viewer(kind,id,'student')}">Student view</a>`
+      : `${openLink}<a href="${viewer(kind,id,'student')}">Open student view</a>`;
     const previewHtml = directions || prompt
       ? '<section><h2>'+(kind === 'plan' ? 'Lesson objective' : 'Instructions')+'</h2>'+
         (directions ? '<p dir="auto">'+escapeHtml(directions)+'</p>' : '')+
@@ -529,7 +533,7 @@ export async function GET(request: Request) {
     const lesson = tutoring.find(item => item.lang === 'en' && item.slug === 'private-'+subject.toLowerCase()+'-lessons-istanbul');
     const support = '<section><h2>Practise with a teacher</h2><nav><a href="https://masterclassio.com/education/">Find a teacher</a>'+
       (lesson ? link(lesson.slug,lesson.title) : '')+'</nav></section>';
-    return page(slug,title,intro,`${summary ? '<section><h2>'+label+' overview</h2>'+summary+'</section>' : ''}${previewHtml}${sample}${previewHtml || sample ? '<nav class="screen" aria-label="Full resource">'+actions+'</nav>' : ''}<!--recommendations--><nav>${combined}${related}${link(kind,'Browse similar materials')}${tool}</nav>${support}`, 'LearningResource', 'en', { learningResourceType: label, ...(subject ? { teaches: subject.replace(/^./,c => c.toUpperCase()) } : {}), ...(level ? { educationalLevel: level } : {}), about: topic }, 'Preview · '+info, actions,more);
+    return page(slug,title,intro,`${summary ? '<section><h2>'+label+' overview</h2>'+summary+'</section>' : ''}${previewHtml}${sample}${kind === 'plan' ? '<!--lesson-actions-->' : previewHtml || sample ? '<nav class="screen" aria-label="Full resource">'+actions+'</nav>' : ''}<!--recommendations--><nav>${combined}${related}${link(kind,'Browse similar materials')}${tool}</nav>${support}`, 'LearningResource', 'en', { learningResourceType: label, ...(subject ? { teaches: subject.replace(/^./,c => c.toUpperCase()) } : {}), ...(level ? { educationalLevel: level } : {}), about: topic }, 'Preview · '+info, actions,more);
   } catch {
     return new Response('Temporarily unavailable', { status: 503, headers: { ...headers,'Retry-After':'60' } });
   }
