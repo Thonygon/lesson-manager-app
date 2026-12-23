@@ -114,6 +114,7 @@ async function test() {
   assert.ok(!xml.includes('/learn/library</loc>') && xml.includes('/learn/topics</loc>'));
   for (const [id,label] of [['1','Discussion and exploration'],['6','Review topic']]) {
     const html = await (await run('plan-'+id)).text();
+    assert.match(html, /<nav aria-label="Lesson actions" class="share screen" [^>]+><a href="[^"]+">Full lesson plan<\/a><a href="[^"]+">Student view<\/a><\/nav>/);
     assert.equal(html.split('>Full lesson plan</a>').length,2);
     assert.equal(html.split('data-share="Share"').length,2);
     assert.ok(html.indexOf('Examples from this lesson') < html.indexOf('data-share="Share"'));

@@ -54,7 +54,8 @@ function page(slug: string, title: string, intro: string, content: string, type 
   const art = softwarePages.some(item => item.slug === slug) ? '' :
     `<img data-cover src="${picture}" width="1448" height="1086" alt="" fetchpriority="high">`;
   const inlineActions = content.includes('<!--lesson-actions-->');
-  const actionRow = `<div class="share screen" data-share="${share}" data-done="${done}" data-copy="${copy}">${primaryAction}</div>`;
+  const actionTag = inlineActions ? 'nav' : 'div';
+  const actionRow = `<${actionTag}${inlineActions ? ' aria-label="Lesson actions"' : ''} class="share screen" data-share="${share}" data-done="${done}" data-copy="${copy}">${primaryAction}</${actionTag}>`;
   const desc = escapeHtml(intro);
   const html = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -520,7 +521,7 @@ export async function GET(request: Request) {
     const openLabel = kind === 'video' ? 'Watch video' : 'Open full '+label.toLowerCase();
     const openLink = `<a class="action" href="${viewer(kind,id)}">${openLabel} →</a>`;
     const actions = kind === 'plan'
-      ? `<a class="action" href="${viewer(kind,id)}">Full lesson plan</a><a href="${viewer(kind,id,'student')}">Student view</a>`
+      ? `<a href="${viewer(kind,id)}">Full lesson plan</a><a href="${viewer(kind,id,'student')}">Student view</a>`
       : `${openLink}<a href="${viewer(kind,id,'student')}">Open student view</a>`;
     const previewHtml = directions || prompt
       ? '<section><h2>'+(kind === 'plan' ? 'Lesson objective' : 'Instructions')+'</h2>'+
