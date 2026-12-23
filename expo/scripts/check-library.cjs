@@ -195,6 +195,8 @@ async function test() {
     assert.match(res.headers.get('cache-control'),/no-store/);
     const html = await res.text();
     assert.ok(!html.includes('<script>alert') && !html.includes('private-author-fixture'));
+    assert.ok(html.includes('Explore more resources</h2><nav>'));
+    assert.equal(html.includes('Create your own</h2><nav>'), ['plan','program','worksheet','exam'].includes(kind));
     assert.equal(html.split('aria-label="Resource actions"').length,2);
     assert.equal(html.split('data-share="Share"').length,2);
     assert.ok(!html.includes('Open full ') && html.includes('>Student view</a>'));

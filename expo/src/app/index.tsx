@@ -107,7 +107,12 @@ export default function HomeScreen() {
   const [exerciseFilter, setExerciseFilter] = useState('All exercises');
   const [resourcePage, setResourcePage] = useState(1);
   const [openTool, setOpenTool] = useState<Exclude<SmartToolKind, 'oral_presentation'> | null>(null);
-  useEffect(() => { if (params.from === 'explorer' && !params.resourceId && ['plan', 'worksheet', 'exam', 'program'].includes(String(params.tool))) { pendingToolScroll.current = true; setOpenTool(params.tool as Exclude<SmartToolKind, 'oral_presentation'>); } }, [params.from, params.resourceId, params.tool]);
+  const directTool = params.from === 'explorer' && !params.resourceId &&
+    (params.tool === 'plan' || params.tool === 'worksheet' || params.tool === 'exam' || params.tool === 'program')
+    ? params.tool : null;
+  useEffect(() => {
+    if (directTool) pageRef.current?.scrollTo({ y: 0, animated: false });
+  }, [directTool]);
   const [goalSubject, setGoalSubject] = useState<IncomeSubject>('English');
   const [modalities, setModalities] = useState<IncomeModality[]>(['Online']);
   const [audiences, setAudiences] = useState<IncomeAudience[]>(['Adults']);
@@ -164,7 +169,7 @@ export default function HomeScreen() {
   const educationLabels = { Student: copy.educationStudent, 'Bachelor’s': copy.bachelors, 'Master’s': copy.masters, Doctorate: copy.doctorate };
 
   useEffect(() => {
-    if (focused) return;
+    if (focused || directTool) return;
     if (!publicConfig) {
       setResourceError(copy.libraryConfig);
       setResourcesLoading(false);
@@ -181,7 +186,7 @@ export default function HomeScreen() {
       })
       .catch(() => setResourceError(copy.libraryFailed))
       .finally(() => setResourcesLoading(false));
-  }, [copy,focused]);
+  }, [copy,focused,directTool]);
 
   const loadMoreExams = async () => {
     if (examLoadingMore || !examHasMore) return;
@@ -276,7 +281,7 @@ export default function HomeScreen() {
       </Head>
       <View style={{ flex: 1 }}>
       <ScrollView ref={pageRef} contentContainerStyle={styles.page}>
-        <SafeAreaView style={[styles.shell, phone && focused && { paddingHorizontal: 14 }]}>
+        <SafeAreaView style={[styles.shell, phone && (focused || directTool) && { paddingHorizontal: 14 }]}>
           <View style={[styles.header, compact && styles.headerCompact, phone && styles.headerPhone]}>
             {phone ? <>
               <View style={styles.headerPhoneTop}><Image accessibilityLabel="Master Classio" resizeMode="contain" source={require('../../assets/images/classio-logo.png')} style={styles.logoPhone} /><Pressable onPress={() => router.push('/sign-in')} style={styles.signInButton}><Text style={styles.signInText}>{t('auth.signIn')}</Text></Pressable></View>
@@ -285,13 +290,21 @@ export default function HomeScreen() {
               <Image accessibilityLabel="Master Classio" resizeMode="contain" source={require('../../assets/images/classio-logo.png')} style={styles.logo} />
               <View style={[styles.headerActions, compact && styles.headerActionsCompact]}>
                 <PreferenceSwitcher />
-                {!compact && !focused ? <Pressable onPress={() => pageRef.current?.scrollTo({ y: resourcesY.current, animated: true })}><Text style={styles.headerLink}>{t('public.exploreResources')}</Text></Pressable> : null}
-                {!compact && !focused ? <Pressable onPress={() => pageRef.current?.scrollTo({ y: goalY.current, animated: true })}><Text style={styles.headerLink}>{t('public.incomePlanner')}</Text></Pressable> : null}
+                {!compact && !focused && !directTool ? <Pressable onPress={() => pageRef.current?.scrollTo({ y: resourcesY.current, animated: true })}><Text style={styles.headerLink}>{t('public.exploreResources')}</Text></Pressable> : null}
+                {!compact && !focused && !directTool ? <Pressable onPress={() => pageRef.current?.scrollTo({ y: goalY.current, animated: true })}><Text style={styles.headerLink}>{t('public.incomePlanner')}</Text></Pressable> : null}
                 <Pressable onPress={() => router.push('/sign-in')} style={styles.signInButton}><Text style={styles.signInText}>{t('auth.signIn')}</Text></Pressable>
               </View>
             </>}
           </View>
 
+          {directTool ? (
+            <View style={styles.selectedArea}>
+              <PublicSmartTool key={directTool} initial={directTool} onClose={() => {
+                setOpenTool(null);
+                router.replace('/');
+              }} />
+            </View>
+          ) : <>
           {!focused && <View style={[styles.hero, compact && styles.heroCompact]}>
             <View style={[styles.heroCopy, compact && styles.heroCopyCompact]}>
               <View style={styles.livePill}><View style={styles.liveDot} /><Text style={styles.liveText}>{copy.heroEyebrow}</Text></View>
@@ -395,10 +408,11 @@ export default function HomeScreen() {
 
           <View style={styles.finalCta}><Text style={styles.finalEyebrow}>{copy.finalEyebrow}</Text><Text style={[styles.finalTitle, compact && styles.finalTitleCompact]}>{copy.finalTitle}</Text><Text style={styles.finalBody}>{copy.finalBody}</Text><Pressable onPress={() => router.push('/sign-in')} style={styles.lightButton}><Text style={styles.lightButtonText}>{copy.finalAction}</Text></Pressable></View>
           </>}
+          </>}
           <View style={styles.footer}><Pressable accessibilityRole="link" onPress={() => void Linking.openURL('https://masterclassio.com/')}><Text style={styles.footerBrand}>Master Classio</Text></Pressable><Text style={styles.footerText}>{copy.footer}</Text><Pressable accessibilityRole="link" onPress={() => void Linking.openURL(legalAgreementUrl(language, 'terms'))}><Text style={styles.footerLegal}>{t('legal.terms')}</Text></Pressable><Pressable accessibilityRole="link" onPress={() => void Linking.openURL(privacyNoticeUrl(language, 'website'))}><Text style={styles.footerLegal}>{t('legal.privacyNotice')}</Text></Pressable><Pressable accessibilityRole="link" onPress={() => void Linking.openURL(storageNoticeUrl(language))}><Text style={styles.footerLegal}>{t('legal.storageDetails')}</Text></Pressable></View>
         </SafeAreaView>
       </ScrollView>
-      <IntroConstellation skip={focused} ready={!resourcesLoading} tagline={copy.introTagline} theme={resolvedTheme} />
+      <IntroConstellation skip={focused || Boolean(directTool)} ready={!resourcesLoading} tagline={copy.introTagline} theme={resolvedTheme} />
       </View>
     </>
   );

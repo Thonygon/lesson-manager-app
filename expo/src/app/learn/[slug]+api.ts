@@ -535,9 +535,13 @@ export async function GET(request: Request) {
     const more = relatedMaterials(kind,id,subject,level,title,topic);
     const summary = facts.length ? '<p dir="auto">'+facts.map(escapeHtml).join(' · ')+'</p>' : '';
     const lesson = tutoring.find(item => item.lang === 'en' && item.slug === 'private-'+subject.toLowerCase()+'-lessons-istanbul');
-    const support = '<section><h2>Practise with a teacher</h2><nav><a href="https://masterclassio.com/education/">Find a teacher</a>'+
+    const support = '<section class="action-group"><h2>Practise with a teacher</h2><nav><a href="https://masterclassio.com/education/">Find a teacher</a>'+
       (lesson ? link(lesson.slug,lesson.title) : '')+'</nav></section>';
-    return page(slug,title,intro,`${summary ? '<section><h2>'+label+' overview</h2>'+summary+'</section>' : ''}${previewHtml}${sample}<!--resource-actions--><!--recommendations--><nav>${combined}${related}${link(kind,'Browse similar materials')}${tool}</nav>${support}`, 'LearningResource', 'en', { learningResourceType: label, ...(subject ? { teaches: subject.replace(/^./,c => c.toUpperCase()) } : {}), ...(level ? { educationalLevel: level } : {}), about: topic }, 'Preview · '+info, actions,more);
+    return page(slug,title,intro,`${summary ? '<section><h2>'+label+' overview</h2>'+summary+'</section>' : ''}${previewHtml}${sample}<section class="action-group"><h2>${kind === 'video' ? 'Watch and share' : 'View and share'}</h2><!--resource-actions--></section>
+      <!--recommendations-->
+      <section class="action-group"><h2>Explore more resources</h2><nav>${combined}${related}${link(kind,'Browse similar materials')}</nav></section>
+      ${tool ? '<section class="action-group"><h2>Create your own</h2><nav>'+tool+'</nav></section>' : ''}
+      ${support}`, 'LearningResource', 'en', { learningResourceType: label, ...(subject ? { teaches: subject.replace(/^./,c => c.toUpperCase()) } : {}), ...(level ? { educationalLevel: level } : {}), about: topic }, 'Preview · '+info, actions,more);
   } catch {
     return new Response('Temporarily unavailable', { status: 503, headers: { ...headers,'Retry-After':'60' } });
   }

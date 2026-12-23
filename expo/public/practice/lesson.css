@@ -94,3 +94,8 @@ main{position:relative;z-index:1;padding-bottom:48px}
     main nav.share [role=status]{width:100%}
   }
 }
+
+.action-group nav{margin:14px 0 0}
+.action-group h2{margin:0}
+main .action-group nav :is(a,button){background:var(--canvas)}
+main .action-group nav :is(a,button):hover{background:var(--soft);border-color:var(--primary)}
