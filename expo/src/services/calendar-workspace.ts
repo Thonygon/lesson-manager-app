@@ -3,9 +3,8 @@ import type { ClassioRecord } from '@/services/classio-data';
 import type { GoogleCalendarEvent } from '@/server/google-calendar-inbound';
 
 export type CalendarWorkspace = { schedules: ClassioRecord[]; overrides: ClassioRecord[]; freezes: ClassioRecord[] };
-export type CalendarEvent = { key: string; student: string; date: string; time: string; duration: number; source: 'weekly' | 'override' | 'google'; note: string; scheduleId?: string; overrideId?: string; google?: GoogleCalendarEvent; title?: string; allDay?: boolean };
+export type CalendarEvent = { key: string; student: string; date: string; time: string; duration: number; source: 'weekly' | 'override' | 'google'; note: string; scheduleId?: string; originalDate?: string; startsAt?: number; overrideId?: string; google?: GoogleCalendarEvent; title?: string; allDay?: boolean };
 function dateKey(date: Date) { const y = date.getFullYear(); const m = String(date.getMonth() + 1).padStart(2, '0'); const d = String(date.getDate()).padStart(2, '0'); return `${y}-${m}-${d}`; }
-function parseLocalDate(value: string) { const [y, m, d] = value.split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1); }
 function isWithin(date: string, start: unknown, end: unknown) { return (!start || String(start).slice(0, 10) <= date) && (!end || String(end).slice(0, 10) >= date); }
 
 export async function getCalendarWorkspace(): Promise<CalendarWorkspace> {
@@ -23,30 +22,124 @@ export async function getCalendarWorkspace(): Promise<CalendarWorkspace> {
   return { schedules: (schedules.data ?? []) as unknown as ClassioRecord[], overrides: (overrides.data ?? []) as unknown as ClassioRecord[], freezes: (freezes.data ?? []) as unknown as ClassioRecord[] };
 }
 
-export function buildCalendarEvents(workspace: CalendarWorkspace, startDate: string, endDate: string): CalendarEvent[] {
-  const start = parseLocalDate(startDate); const end = parseLocalDate(endDate); const overrideKeys = new Set(workspace.overrides.map((row) => `${String(row.student)}|${String(row.original_date).slice(0, 10)}`)); const activeFreezes = workspace.freezes.filter((row) => row.active !== false);
-  const paused = (student: string, date: string) => activeFreezes.some((row) => String(row.student) === student && isWithin(date, row.start_date, row.end_date)); const events: CalendarEvent[] = [];
-  for (let cursor = new Date(start); cursor <= end; cursor.setDate(cursor.getDate() + 1)) { const date = dateKey(cursor); const weekday = (cursor.getDay() + 6) % 7; for (const row of workspace.schedules) { const student = String(row.student || 'Student'); if (row.active === false || Number(row.weekday) !== weekday || !isWithin(date, row.start_date, row.end_date) || paused(student, date) || overrideKeys.has(`${student}|${date}`)) continue; events.push({ key: `s-${row.id}-${date}`, student, date, time: String(row.time || '').slice(0, 5), duration: Number(row.duration_minutes || 60), source: 'weekly', note: '', scheduleId: String(row.id) }); } }
-  for (const row of workspace.overrides) { if (String(row.status || '').toLowerCase() !== 'scheduled' || !row.new_datetime) continue; const parsed = new Date(String(row.new_datetime)); if (Number.isNaN(parsed.valueOf())) continue; const date = dateKey(parsed); const student = String(row.student || 'Student'); if (date < startDate || date > endDate || paused(student, date)) continue; events.push({ key: `o-${row.id}`, student, date, time: parsed.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }), duration: Number(row.duration_minutes || 60), source: 'override', note: String(row.note || ''), overrideId: String(row.id) }); }
+function zonedFormatter(timeZone: string) {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+  });
+}
+
+function zonedDateTime(date: Date, formatter: Intl.DateTimeFormat) {
+  const { year, month, day, hour, minute, second } = Object.fromEntries(
+    formatter.formatToParts(date).map(({ type, value }) => [type, value]),
+  );
+  return `${year}-${month}-${day}T${hour}:${minute}:${second}`;
+}
+
+export function calendarDateInTimezone(date: Date, timezone: string): string {
+  try {
+    return zonedDateTime(date, zonedFormatter(timezone)).slice(0, 10);
+  } catch {
+    return dateKey(date);
+  }
+}
+
+export function shiftCalendarDay(date: string, days: number) {
+  const utcDate = new Date(`${date}T00:00:00Z`);
+  utcDate.setUTCDate(utcDate.getUTCDate() + days);
+  return utcDate.toISOString().slice(0, 10);
+}
+
+const DAY_MS = 86_400_000;
+
+function occurrenceInstant(date: string, time: string, formatter: Intl.DateTimeFormat) {
+  const wallTime = Date.parse(`${date}T${time}:00Z`);
+  const offsets = new Set([-DAY_MS, 0, DAY_MS].map((delta) => {
+    const sample = wallTime + delta;
+    return Date.parse(`${zonedDateTime(new Date(sample), formatter)}Z`) - sample;
+  }));
+  const candidates = [...offsets].map((offset) => wallTime - offset).sort((a, b) => a - b);
+  // Pick the earlier instant for repeated times and advance by the gap for skipped times.
+  const projected = candidates.map((instant) => ({ instant, wall: Date.parse(`${zonedDateTime(new Date(instant), formatter)}Z`) }));
+  return projected.find((candidate) => candidate.wall === wallTime)?.instant
+    ?? projected.filter((candidate) => candidate.wall > wallTime).sort((a, b) => a.wall - b.wall)[0]?.instant
+    ?? candidates[0];
+}
+
+export function buildCalendarEvents(
+  workspace: CalendarWorkspace,
+  startDate: string,
+  endDate: string,
+  displayTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+): CalendarEvent[] {
+  const display = zonedFormatter(displayTimezone);
+  const formatters = new Map([[displayTimezone, display]]);
+  const scheduleZone = (value: unknown) => {
+    const zone = typeof value === 'string' ? value.trim() : '';
+    if (!zone) return display;
+    const existing = formatters.get(zone);
+    if (existing) return existing;
+    let formatter = display;
+    try { formatter = zonedFormatter(zone); } catch { /* Older schedules may lack a valid zone. */ }
+    formatters.set(zone, formatter);
+    return formatter;
+  };
+  const schedules = workspace.schedules.filter((row) => row.active !== false);
+  const overrideKeys = new Set(workspace.overrides.map((row) => `${String(row.student)}|${String(row.original_date).slice(0, 10)}`));
+  const activeFreezes = workspace.freezes.filter((row) => row.active !== false);
+  const paused = (student: string, date: string) => activeFreezes.some((row) => String(row.student) === student && isWithin(date, row.start_date, row.end_date));
+  const events: CalendarEvent[] = [];
+
+  // The source calendar day can be on either side of the visible dates.
+  const lastSourceDate = shiftCalendarDay(endDate, 2);
+  for (let originalDate = shiftCalendarDay(startDate, -2); originalDate <= lastSourceDate; originalDate = shiftCalendarDay(originalDate, 1)) {
+    const weekday = (new Date(`${originalDate}T00:00:00Z`).getUTCDay() + 6) % 7;
+    for (const row of schedules) {
+      const student = String(row.student || 'Student');
+      if (Number(row.weekday) !== weekday || !isWithin(originalDate, row.start_date, row.end_date) || paused(student, originalDate) || overrideKeys.has(`${student}|${originalDate}`)) continue;
+      const wallTime = String(row.time || '').slice(0, 5);
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(wallTime)) continue;
+      const startsAt = occurrenceInstant(originalDate, wallTime, scheduleZone(row.timezone));
+      const local = zonedDateTime(new Date(startsAt), display);
+      const date = local.slice(0, 10);
+      if (date < startDate || date > endDate) continue;
+      events.push({
+        key: `s-${row.id}-${originalDate}`, student, date, time: local.slice(11, 16), startsAt, originalDate,
+        duration: Number(row.duration_minutes || 60), source: 'weekly', note: '', scheduleId: String(row.id),
+      });
+    }
+  }
+
+  for (const row of workspace.overrides) {
+    if (String(row.status || '').toLowerCase() !== 'scheduled' || !row.new_datetime) continue;
+    const parsed = new Date(String(row.new_datetime));
+    if (Number.isNaN(parsed.valueOf())) continue;
+    const local = zonedDateTime(parsed, display);
+    const date = local.slice(0, 10);
+    const student = String(row.student || 'Student');
+    if (date < startDate || date > endDate || paused(student, date)) continue;
+    events.push({ key: `o-${row.id}`, student, date, time: local.slice(11, 16), startsAt: parsed.valueOf(), duration: Number(row.duration_minutes || 60), source: 'override', note: String(row.note || ''), overrideId: String(row.id) });
+  }
   return events.sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time) || a.student.localeCompare(b.student));
 }
 
 /** Keep external events separate from schedule overrides, including overlaps. */
-export function mergeGoogleCalendarEvents(classio: CalendarEvent[], google: GoogleCalendarEvent[], startDate: string, endDate: string): CalendarEvent[] {
+export function mergeGoogleCalendarEvents(classio: CalendarEvent[], google: GoogleCalendarEvent[], startDate: string, endDate: string, displayTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'): CalendarEvent[] {
+  const display = zonedFormatter(displayTimezone);
   const merged = [...classio];
   for (const event of google) {
     const start = new Date(event.startAt); const end = new Date(event.endAt);
     if (Number.isNaN(start.valueOf()) || Number.isNaN(end.valueOf()) || end <= start) continue;
-    const firstDate = event.allDay && event.dateKey ? event.dateKey : dateKey(start);
-    const lastDate = event.allDay ? new Date(end.getTime() - 1).toISOString().slice(0, 10) : dateKey(new Date(end.getTime() - 1));
+    const localStart = zonedDateTime(start, display);
+    const firstDate = event.allDay && event.dateKey ? event.dateKey : localStart.slice(0, 10);
+    const lastDate = event.allDay ? new Date(end.getTime() - 1).toISOString().slice(0, 10) : zonedDateTime(new Date(end.getTime() - 1), display).slice(0, 10);
     const from = firstDate < startDate ? startDate : firstDate;
     const to = lastDate > endDate ? endDate : lastDate;
     if (from > to) continue;
-    for (let cursor = parseLocalDate(from); dateKey(cursor) <= to; cursor.setDate(cursor.getDate() + 1)) {
-      const day = dateKey(cursor);
+    for (let day = from; day <= to; day = shiftCalendarDay(day, 1)) {
       merged.push({
         key: `g-${event.calendarId}-${event.id}-${day}`, date: day,
-        time: event.allDay ? '' : day === firstDate ? start.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : '00:00',
+        time: event.allDay ? '' : day === firstDate ? localStart.slice(11, 16) : '00:00',
         duration: Math.max(1, Math.round((end.getTime() - start.getTime()) / 60000)), source: 'google',
         student: event.student, title: event.title, note: '', google: event, allDay: event.allDay,
       });
@@ -63,7 +156,7 @@ export function googleEventMatchesClassioLesson(classio: CalendarEvent[], google
   const normalizedStudent = student.trim().toLocaleLowerCase();
   return classio.some((event) => {
     if (event.source === 'google' || event.student.trim().toLocaleLowerCase() !== normalizedStudent) return false;
-    const eventStart = Date.parse(`${event.date}T${event.time}`);
+    const eventStart = event.startsAt ?? Date.parse(`${event.date}T${event.time}`);
     return Number.isFinite(eventStart) && Math.floor(eventStart / 60_000) === Math.floor(start / 60_000);
   });
 }

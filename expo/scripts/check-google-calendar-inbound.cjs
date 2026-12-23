@@ -12,7 +12,7 @@ function load(relativePath, requireModule = () => ({})) {
 }
 
 const { inboundDateRange, eventOverlapsLocalRange } = load('src/server/google-calendar-inbound.ts');
-const { mergeGoogleCalendarEvents, googleEventMatchesClassioLesson } = load('src/services/calendar-workspace.ts');
+const { buildCalendarEvents, mergeGoogleCalendarEvents, googleEventMatchesClassioLesson } = load('src/services/calendar-workspace.ts');
 assert.deepEqual(inboundDateRange('2026-11-01', '2026-11-30'), { first: '2026-11-01T00:00:00.000Z', lastExclusive: '2026-12-01T00:00:00.000Z' });
 assert.throws(() => inboundDateRange('2026-02-30', '2026-03-01'), /valid|63 days/);
 assert.throws(() => inboundDateRange('2026-01-01', '2026-04-01'), /63 days/);
@@ -37,6 +37,43 @@ assert.equal(googleEventMatchesClassioLesson(classio, localGoogle, 'Alice'), tru
 assert.equal(googleEventMatchesClassioLesson(classio, localGoogle, 'Bob'), false, 'another student is not a duplicate');
 assert.equal(googleEventMatchesClassioLesson(classio, { ...localGoogle, startAt: new Date(localStart.getTime() + 15 * 60_000).toISOString() }, 'Alice'), false, 'overlap alone should not warn');
 assert.equal(googleEventMatchesClassioLesson(classio, { ...localGoogle, allDay: true }, 'Alice'), false, 'all-day events cannot become linked lessons');
+const istanbulSeries = { id: 21, student: 'Ada', weekday: 0, time: '10:00:00', timezone: 'Europe/Istanbul', start_date: '2026-03-20' };
+const earlySeries = { ...istanbulSeries, id: 22, time: '00:30', start_date: '2026-03-30', end_date: '2026-03-30' };
+const travelWorkspace = { schedules: [istanbulSeries], overrides: [], freezes: [] };
+const madrid = 'Europe/Madrid';
+const agendaRows = (workspace, start, end, zone = madrid) => buildCalendarEvents(workspace, start, end, zone)
+  .map(({ date, time, originalDate }) => [date, time, originalDate]);
+
+assert.deepEqual(agendaRows(travelWorkspace, '2026-03-23', '2026-04-06'), [
+  ['2026-03-23', '08:00', '2026-03-23'],
+  ['2026-03-30', '09:00', '2026-03-30'],
+  ['2026-04-06', '09:00', '2026-04-06'],
+], 'recurring Istanbul lessons convert on every date and follow Spanish daylight saving');
+assert.deepEqual(agendaRows(travelWorkspace, '2026-03-30', '2026-03-30', 'Europe/Istanbul'),
+  [['2026-03-30', '10:00', '2026-03-30']]);
+assert.deepEqual(agendaRows(travelWorkspace, '2026-03-30', '2026-03-30', 'Atlantic/Canary'),
+  [['2026-03-30', '08:00', '2026-03-30']]);
+
+const midnightWorkspace = { ...travelWorkspace, schedules: [earlySeries] };
+assert.deepEqual(agendaRows(midnightWorkspace, '2026-03-29', '2026-03-29'),
+  [['2026-03-29', '23:30', '2026-03-30']], 'include a source occurrence just outside the display range');
+const cancellation = { id: 23, student: 'Ada', original_date: '2026-03-30', status: 'cancelled' };
+assert.deepEqual(agendaRows({ ...midnightWorkspace, overrides: [cancellation] }, '2026-03-29', '2026-03-29'), []);
+assert.deepEqual(agendaRows({ ...midnightWorkspace, freezes: [{ student: 'Ada', start_date: '2026-03-30', end_date: '2026-03-30' }] }, '2026-03-29', '2026-03-29'), []);
+assert.deepEqual(agendaRows({ ...midnightWorkspace, overrides: [
+  { ...cancellation, status: 'scheduled', new_datetime: '2026-03-29T14:00:00Z' },
+] }, '2026-03-29', '2026-03-29'), [['2026-03-29', '16:00', undefined]]);
+
+const legacy = { ...travelWorkspace, schedules: [{ ...istanbulSeries, timezone: null }] };
+assert.deepEqual(agendaRows(legacy, '2026-03-30', '2026-03-30'), [['2026-03-30', '10:00', '2026-03-30']]);
+const daylight = { ...travelWorkspace, schedules: [{ ...istanbulSeries, weekday: 6, time: '02:30', timezone: madrid }] };
+assert.deepEqual(agendaRows(daylight, '2026-03-29', '2026-03-29'), [['2026-03-29', '03:30', '2026-03-29']]);
+const [repeated] = buildCalendarEvents(daylight, '2026-10-25', '2026-10-25', madrid);
+assert.equal(repeated.startsAt, Date.parse('2026-10-25T00:30:00Z'));
+assert.equal(googleEventMatchesClassioLesson([repeated], { startAt: '2026-10-25T00:30:00Z' }, 'Ada'), true);
+assert.equal(googleEventMatchesClassioLesson([repeated], { startAt: '2026-10-25T01:30:00Z' }, 'Ada'), false);
+assert.equal(mergeGoogleCalendarEvents([], [google[0]], '2026-11-27', '2026-11-27', madrid)[0].time, '11:00');
+
 const writes = [];
 const uid = '3aa1f47f-5f0f-4ce6-bcf4-9d6a35992561';
 const eventPrefix = `c${uid.replace(/-/g, '')}s`;
