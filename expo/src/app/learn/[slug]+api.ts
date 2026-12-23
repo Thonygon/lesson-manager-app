@@ -92,7 +92,7 @@ async function rows(kind: Kind, id?: string, offset = 0, idsOnly = false, artwor
   const fields = ['id','title','subject',kind === 'exam' ? 'level' : 'level_or_band'];
   // Allow only learner-facing text. Never select an entire assessment or answer key.
   if (id && kind === 'worksheet') fields.push('directions:worksheet_json->>instructions','prompt:worksheet_json->questions->>0');
-  if (id && kind === 'plan') fields.push('directions:plan_json->>objective');
+  if (id && kind === 'plan') fields.push('directions:plan_json->>objective','example1:plan_json->core_examples->>0','example2:plan_json->core_examples->>1');
   if (id && kind === 'exam') fields.push('directions:exam_data->>instructions');
   if (id && kind === 'oral_presentation') fields.push('directions:oral_data->>student_instructions');
   if (id && kind === 'program') fields.push('total_units','total_topics');
@@ -512,6 +512,12 @@ export async function GET(request: Request) {
     };
     const directions = publicText(row.directions);
     const prompt = kind === 'worksheet' ? publicText(row.prompt) : '';
+    const examples = kind === 'plan' ? [row.example1,row.example2].map(publicText).filter(Boolean) : [];
+    const sample = examples.length ? '<section><h2>Examples from this lesson</h2>'+
+      examples.map(text => '<p dir="auto">'+escapeHtml(text.replaceAll('->','→'))+'</p>').join('')+'</section>' : '';
+    const openLabel = kind === 'video' ? 'Watch video' : 'Open full '+label.toLowerCase();
+    const openLink = `<a class="action" href="${viewer(kind,id)}">${openLabel} →</a>`;
+    const actions = `${openLink}<a href="${viewer(kind,id,'student')}">Open student view</a>`;
     const previewHtml = directions || prompt
       ? '<section><h2>'+(kind === 'plan' ? 'Lesson objective' : 'Instructions')+'</h2>'+
         (directions ? '<p dir="auto">'+escapeHtml(directions)+'</p>' : '')+
@@ -523,7 +529,7 @@ export async function GET(request: Request) {
     const lesson = tutoring.find(item => item.lang === 'en' && item.slug === 'private-'+subject.toLowerCase()+'-lessons-istanbul');
     const support = '<section><h2>Practise with a teacher</h2><nav><a href="https://masterclassio.com/education/">Find a teacher</a>'+
       (lesson ? link(lesson.slug,lesson.title) : '')+'</nav></section>';
-    return page(slug,title,intro,`${summary ? '<section><h2>'+label+' overview</h2>'+summary+'</section>' : ''}${previewHtml}<!--recommendations--><nav>${combined}${related}${link(kind,'Browse similar materials')}${tool}</nav>${support}`, 'LearningResource', 'en', { learningResourceType: label, ...(subject ? { teaches: subject.replace(/^./,c => c.toUpperCase()) } : {}), ...(level ? { educationalLevel: level } : {}), about: topic }, info, `<a class="action" href="${viewer(kind,id)}">Teacher view</a><a href="${viewer(kind,id,'student')}">Student view</a>`,more);
+    return page(slug,title,intro,`${summary ? '<section><h2>'+label+' overview</h2>'+summary+'</section>' : ''}${previewHtml}${sample}${previewHtml || sample ? '<nav class="screen" aria-label="Full resource">'+actions+'</nav>' : ''}<!--recommendations--><nav>${combined}${related}${link(kind,'Browse similar materials')}${tool}</nav>${support}`, 'LearningResource', 'en', { learningResourceType: label, ...(subject ? { teaches: subject.replace(/^./,c => c.toUpperCase()) } : {}), ...(level ? { educationalLevel: level } : {}), about: topic }, 'Preview · '+info, actions,more);
   } catch {
     return new Response('Temporarily unavailable', { status: 503, headers: { ...headers,'Retry-After':'60' } });
   }

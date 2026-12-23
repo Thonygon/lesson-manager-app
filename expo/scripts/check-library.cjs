@@ -58,7 +58,7 @@ global.fetch = async input => {
   }
   const count = url.pathname.endsWith('/worksheets') && !id && url.searchParams.get('offset') === '0' ? 500 : 1;
   return Response.json(Array.from({length:count},(_,i)=>({
-    directions:'Read the passage.',prompt:'What time does Maria get up?',subject: i % 2 ? 'English' : 'english', level_or_band: 'A2', learner_stage: 'upper_secondary', worksheet_type: 'error_correction', lesson_purpose: id === 'eq.6' ? 'review_topic' : 'discussion_exploration', topic: 'Travel & food', total_units: 4, id: Number(url.searchParams.get('offset')) + i + 1, title:'</script><script>alert(1)</script>', author_name:'private-author-fixture',
+    example1:'Where is <Anna>?',example2:'{"private":true}',directions:'Read the passage.',prompt:'What time does Maria get up?',subject: i % 2 ? 'English' : 'english', level_or_band: 'A2', learner_stage: 'upper_secondary', worksheet_type: 'error_correction', lesson_purpose: id === 'eq.6' ? 'review_topic' : 'discussion_exploration', topic: 'Travel & food', total_units: 4, id: Number(url.searchParams.get('offset')) + i + 1, title:'</script><script>alert(1)</script>', author_name:'private-author-fixture',
   })));
 };
 async function test() {
@@ -114,6 +114,9 @@ async function test() {
   assert.ok(!xml.includes('/learn/library</loc>') && xml.includes('/learn/topics</loc>'));
   for (const [id,label] of [['1','Discussion and exploration'],['6','Review topic']]) {
     const html = await (await run('plan-'+id)).text();
+    assert.equal(html.split('Open full lesson plan').length,3);
+    assert.ok(html.includes('Where is &lt;Anna&gt;?') && !html.includes('"private":true'));
+    assert.ok(html.includes('Open student view') && html.includes('Preview · '));
     assert.ok(html.includes(label) && !/discussion_exploration|review_topic/.test(html));
   }
   const original = Buffer.from(await (await run('cover-plan-7')).arrayBuffer());
@@ -225,7 +228,7 @@ async function test() {
   assert.equal((await run('thumb-plan-7')).status,404);
   const reader = (await run('worksheet-9')).body.getReader();
   const first = Buffer.from((await reader.read()).value).toString();
-  assert.ok(first.includes('Teacher view') && !first.includes('City walks'));
+  assert.ok(first.includes('Open full worksheet') && !first.includes('City walks'));
   await new Promise(resolve => setImmediate(resolve));
   releasePeers();
   const last = Buffer.from((await reader.read()).value).toString();
@@ -249,7 +252,7 @@ async function test() {
       }
       continue;
     }
-    const basic = projection.split(',').filter(field=>!['directions:worksheet_json->>instructions','prompt:worksheet_json->questions->>0','directions:plan_json->>objective','directions:exam_data->>instructions','directions:oral_data->>student_instructions'].includes(field));
+    const basic = projection.split(',').filter(field=>!['directions:worksheet_json->>instructions','prompt:worksheet_json->questions->>0','directions:plan_json->>objective','example1:plan_json->core_examples->>0','example2:plan_json->core_examples->>1','directions:exam_data->>instructions','directions:oral_data->>student_instructions'].includes(field));
     assert.doesNotMatch(basic.join(','),/\*|email|author|student|answer|_json|exam_data|oral_data/);
   }
   console.log('All six categories, visibility filters, pagination, HTML escaping and failure handling passed.');
