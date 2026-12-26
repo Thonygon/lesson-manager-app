@@ -13,6 +13,8 @@
 
 Se aplicaron y verificaron en Supabase las migraciones de relevancia oral y selección estacional. El rechazo por tema incorrecto entra en la preparación de muestras supervisadas cuando es público, activo y está vinculado a un tema curricular. La validación posterior registró cero muestras orales elegibles. La incorporación al catálogo de afinidad usa metadatos. El modelo en producción requiere revisión y registro aprobados. [Auditoría tecnológica](CLASSIO_TECHNOLOGY_AUDIT.md#2026-12-26--rechazos-del-recomendador-y-colecciones-estacionales) · [Auditoría TFM](TFM_TECHNICAL_AUDIT.md)
 
+La ejecución privada `affinity-oral-20261226-03` entrenó 1.120 perfiles, incluidas 18 presentaciones orales. La integridad exploratoria pasó. El candidato aglomerativo queda fuera de producción mientras se revisa su compatibilidad con el entorno K-Means aprobado.
+
 ## 2026-12-21 · Rendimiento y colecciones A1–C2
 
 Expo 3b42cde6d y 4d2414a9b. Caché en memoria de hasta 32 miniaturas JPEG de 128 KiB cada una por instancia, con SHA-256 del contenido tras comprobar la publicación actual. Se conserva la lectura de origen. La mediana local de CPU en siete solicitudes de la misma imagen pasó de 142 a 6,4 ms, con 126 ms en frío. Sin medición de ahorro facturado.

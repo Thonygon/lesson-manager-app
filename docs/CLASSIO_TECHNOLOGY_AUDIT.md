@@ -6,6 +6,8 @@ Supabase registra las migraciones `oral_teacher_relevance_training.sql` y `add_s
 
 El código de afinidad y la API Python ya admiten presentaciones orales. La activación de un nuevo artefacto conserva los controles de revisión humana, integridad y registro aprobado. Los datos de entrenamiento se conservan fuera del repositorio. Pasaron las pruebas dirigidas de ocultar, deshacer, consulta de muestras, los controles de las colecciones y la exportación web.
 
+Entrenamiento completado en la ejecución privada `affinity-oral-20261226-03` con 1.120 perfiles y 18 presentaciones orales. El reintento con paginación corta recuperó los 104 planes de clase y eliminó el error de extracción. La revisión de integridad fue exploratoria. El candidato aglomerativo queda pendiente de revisión y compatibilidad con el entorno operativo.
+
 ## Colecciones estacionales · Validación local
 
 Seis rutas consultan la biblioteca pública y clasifican los recursos por palabras clave en inglés, español y turco. Se excluyen recursos privados y archivados. Las colecciones vacías se marcan con noindex.
