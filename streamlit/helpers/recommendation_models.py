@@ -20,6 +20,7 @@ from helpers.exposure_telemetry import (
     record_exposure_event,
 )
 from helpers.resource_affinity_runtime import clear_resource_affinity_runtime_cache, resource_affinity_score
+from helpers.quality_feedback import load_teacher_topic_negatives
 from helpers.recommendation_governance import heuristic_fallback_enabled
 
 
@@ -686,6 +687,7 @@ register_cache(_load_teacher_recommendation_events, "recommendations", "assignme
 def _teacher_event_target(row: dict) -> float:
     event_type = _norm_key(row.get("event_type"))
     score_map = {
+        "wrong_topic": 0.0,
         "prefill": 0.2,
         "resource_opened": 0.32,
         "resource_assigned": 0.55,
@@ -714,6 +716,7 @@ def build_teacher_recommendation_model(teacher_id: str | None = None, fallback_m
         "kind_worksheet": 0.26,
         "kind_exam": 0.14,
         "kind_video": 0.18,
+        "kind_oral_presentation": 0.18,
         "bucket_next_topic": 0.2,
         "bucket_review": 0.26,
         "bucket_pending_gap": 0.18,
@@ -735,7 +738,8 @@ def build_teacher_recommendation_model(teacher_id: str | None = None, fallback_m
     }
     if fallback_mode:
         return {"weights": base_weights, "priors": {"kind": {}, "bucket": {}, "focus": {}}, "mode": "heuristic"}
-    rows = _load_teacher_recommendation_events(safe_teacher_id)
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=180)).isoformat()
+    rows = [*_load_teacher_recommendation_events(safe_teacher_id), *load_teacher_topic_negatives(safe_teacher_id, cutoff)]
     if not rows:
         return {
             "weights": base_weights,

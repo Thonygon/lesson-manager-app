@@ -202,6 +202,20 @@ def recommendation_resource_key(item: dict, resource: dict) -> str:
     )
 
 
+def load_teacher_topic_negatives(teacher_id: str, cutoff: str) -> list[dict]:
+    if not teacher_id:
+        return []
+    try:
+        rows = (_feedback_db().table("classio_teacher_topic_negative_samples")
+                .select("resource_kind,resource_record_id,learning_program_topic_id,"
+                        "recommendation_bucket,recommendation_focus_kind,created_at")
+                .eq("teacher_id", teacher_id).gte("created_at", cutoff)
+                .order("created_at", desc=True).limit(500).execute().data or [])
+    except Exception:
+        return []
+    return [{**row, "event_type": "wrong_topic"} for row in rows]
+
+
 def set_recommendation_relevance(exposure_id: str, *, reason: str | None) -> str:
     """Persist a contextual rejection or undo after verifying the exposure owner."""
     if reason is not None and reason not in {"wrong_topic", "student_unfit"}:
@@ -218,7 +232,7 @@ def set_recommendation_relevance(exposure_id: str, *, reason: str | None) -> str
         raise ValueError("Recommendation exposure is unavailable")
     exposure = exposures[0]
     kind = str(exposure.get("resource_type") or "")
-    table = {"plan": "lesson_plans", "worksheet": "worksheets", "exam": "quick_exams", "video": "videos"}.get(kind)
+    table = {"plan": "lesson_plans", "worksheet": "worksheets", "exam": "quick_exams", "video": "videos", "oral_presentation": "oral_presentations"}.get(kind)
     if not table:
         raise ValueError("Invalid resource kind")
     resource_id = str(exposure.get("resource_id") or "")

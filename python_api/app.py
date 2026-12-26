@@ -46,7 +46,8 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["Authorization", "Content-Type"],
 )
-RESOURCE_TABLE = {"plan": "lesson_plans", "worksheet": "worksheets", "exam": "quick_exams", "video": "videos"}
+RESOURCE_TABLE = {"plan": "lesson_plans", "worksheet": "worksheets", "exam": "quick_exams", "video": "videos", "oral_presentation": "oral_presentations"}
+ORAL_AFFINITY_COLUMNS = "id,user_id,is_public,status,title,subject,topic,learner_stage,level_or_band,exercise_type,student_material_language,plan_language"
 AFFINITY_EXPERIMENT_ID = "resource_affinity_unsupervised_discovery"
 _bundle_lock = asyncio.Lock()
 _ready_run_id = ""
@@ -54,7 +55,7 @@ _ready_model_name = ""
 
 
 class AffinityRequest(BaseModel):
-    kind: Literal["plan", "worksheet", "exam", "video"]
+    kind: Literal["plan", "worksheet", "exam", "video", "oral_presentation"]
     resource_id: int = Field(gt=0)
     context: dict[str, str] = Field(default_factory=dict)
 
@@ -366,7 +367,7 @@ async def affinity_score(request: AffinityRequest, actor: Annotated[tuple[str, s
         async with httpx.AsyncClient(timeout=10) as client:
             response = await client.get(
                 f"{base}/rest/v1/{table}",
-                params={"select": "*", "id": f"eq.{request.resource_id}", "limit": "1"},
+                params={"select": ORAL_AFFINITY_COLUMNS if request.kind == "oral_presentation" else "*", "id": f"eq.{request.resource_id}", "limit": "1"},
                 headers={"apikey": key, "Authorization": f"Bearer {token}"},
             )
     except httpx.HTTPError as exc:
@@ -401,7 +402,7 @@ async def affinity_score_batch(request: AffinityBatchRequest, actor: Annotated[t
                 ids = sorted({candidate.resource_id for candidate in request.candidates if candidate.kind == kind})
                 response = await client.get(
                     f"{base}/rest/v1/{RESOURCE_TABLE[kind]}",
-                    params={"select": "*", "id": f"in.({','.join(str(value) for value in ids)})", "limit": str(len(ids))},
+                    params={"select": ORAL_AFFINITY_COLUMNS if kind == "oral_presentation" else "*", "id": f"in.({','.join(str(value) for value in ids)})", "limit": str(len(ids))},
                     headers=headers,
                 )
                 if response.status_code != 200:

@@ -9,6 +9,10 @@
 | **Paridad Expo–Streamlit** | [Checklist y aceptación](parity/CLASSIO_EXPO_PARITY_CHECKLIST.md) | Qué flujo de Expo reproduce el comportamiento de Streamlit y cuál requiere pruebas o servicio adicional. |
 | **Académica** | [Auditoría TFM](TFM_TECHNICAL_AUDIT.md), con [reproducibilidad ML](TFM_ML_REPRODUCIBILITY.md) | Qué afirmaciones OE1–OE3 están medidas, cuáles son experimentales y cuáles son solo funcionalidad implementada. |
 
+## 2026-12-26 · Recomendaciones orales y temporadas
+
+Se aplicaron y verificaron en Supabase las migraciones de relevancia oral y selección estacional. El rechazo por tema incorrecto entra en la preparación de muestras supervisadas cuando es público, activo y está vinculado a un tema curricular. La validación posterior registró cero muestras orales elegibles. La incorporación al catálogo de afinidad usa metadatos. El modelo en producción requiere revisión y registro aprobados. [Auditoría tecnológica](CLASSIO_TECHNOLOGY_AUDIT.md#2026-12-26--rechazos-del-recomendador-y-colecciones-estacionales) · [Auditoría TFM](TFM_TECHNICAL_AUDIT.md)
+
 ## 2026-12-21 · Rendimiento y colecciones A1–C2
 
 Expo 3b42cde6d y 4d2414a9b. Caché en memoria de hasta 32 miniaturas JPEG de 128 KiB cada una por instancia, con SHA-256 del contenido tras comprobar la publicación actual. Se conserva la lectura de origen. La mediana local de CPU en siete solicitudes de la misma imagen pasó de 142 a 6,4 ms, con 126 ms en frío. Sin medición de ahorro facturado.

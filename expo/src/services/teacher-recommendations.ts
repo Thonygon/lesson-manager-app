@@ -18,7 +18,7 @@ const BASE_WEIGHTS: Record<string, number> = {
   exact_topic_match: 0.78, exact_topic_support: 0.32, direct_topic_link: 0.64, topic_kind_prior: 0.34, topic_match_ambiguity: -0.26,
   unsupervised_affinity: 0.38, prior_kind_success: 0.24, prior_bucket_success: 0.3, prior_focus_success: 0.22,
 };
-const EVENT_TARGET: Record<string, number> = { prefill: 0.2, resource_opened: 0.32, resource_assigned: 0.55, assignment_created: 0.74, teacher_marked_done: 0.78, student_started: 0.84, student_completed: 0.92, student_improved: 1 };
+const EVENT_TARGET: Record<string, number> = { wrong_topic: 0, prefill: 0.2, resource_opened: 0.32, resource_assigned: 0.55, assignment_created: 0.74, teacher_marked_done: 0.78, student_started: 0.84, student_completed: 0.92, student_improved: 1 };
 const resourcePoolCache = new Map<string, { expires: number; promise: Promise<PublicResource[]> }>();
 
 export async function loadTeacherRecommendationResourcePool(): Promise<PublicResource[]> {
@@ -63,8 +63,11 @@ export async function loadTeacherRecommendationModel(): Promise<RecommendationMo
   if (userError || !userData.user) throw userError ?? new Error('Your session has expired.');
   if (!learnedRecommendationApproved('teacher_resources')) return { teacherId: userData.user.id, weights: { ...BASE_WEIGHTS }, priors: { kind: {}, bucket: {}, focus: {} }, alignment: buildStudentTopicAlignment() };
   const cutoff = new Date(Date.now() - 180 * 86400000).toISOString();
-  const { data, error } = await client.from('learning_program_recommendation_events').select('resource_kind,resource_record_id,learning_program_topic_id,event_weight,created_at,recommendation_bucket,recommendation_focus_kind,event_type').eq('teacher_id', userData.user.id).gte('created_at', cutoff).order('created_at', { ascending: false }).limit(1500);
-  const rows = (error ? [] : data ?? []) as EventRow[];
+  const [history, negatives] = await Promise.all([
+    client.from('learning_program_recommendation_events').select('resource_kind,resource_record_id,learning_program_topic_id,event_weight,created_at,recommendation_bucket,recommendation_focus_kind,event_type').eq('teacher_id', userData.user.id).gte('created_at', cutoff).order('created_at', { ascending: false }).limit(1500),
+    loadTeacherTopicNegatives().catch(() => []),
+  ]);
+  const rows = [...(history.error ? [] : history.data ?? []) as EventRow[], ...negatives];
   if (!rows.length) return { teacherId: userData.user.id, weights: { ...BASE_WEIGHTS }, priors: { kind: {}, bucket: {}, focus: {} }, alignment: buildStudentTopicAlignment() };
   const [assignmentResult, referenceEventResult, videoResult] = await Promise.all([
     client.from('teacher_assignments').select('assignment_type,source_record_id,learning_program_topic_id,score_pct,status,updated_at').eq('teacher_id', userData.user.id).not('source_record_id', 'is', null).not('learning_program_topic_id', 'is', null).neq('status', 'archived').gte('updated_at', cutoff).order('updated_at', { ascending: false }).limit(1200),
@@ -138,7 +141,7 @@ export function rankTeacherResources(resources: PublicResource[], need: Recommen
       objective_match: containsFolded(resource.title, need.objective) ? 1 : 0,
       topic_overlap: overlap(resourceTokens, queryTokens),
       semantic_affinity: semanticTextAffinity(
-        [resource.title, resource.topic, raw.description, raw.worksheet_type, raw.lesson_purpose, raw.exam_length, exerciseTypes.join(' ')],
+        [resource.title, resource.topic, raw.description, raw.worksheet_type, raw.lesson_purpose, raw.exam_length, raw.exercise_type, exerciseTypes.join(' ')],
         [need.title || need.topic, need.topic, need.objective, need.lessonFocus, context.bucket, context.focus, '', '', '', '', '', ''],
       ),
       // Python returns zero when its validated fitted representation is unavailable.
@@ -171,6 +174,17 @@ export function rankTeacherResources(resources: PublicResource[], need: Recommen
 
 export function teacherFeedbackKey(studentId: string, need: RecommendationNeed, resource: Pick<PublicResource, 'kind' | 'id'>) {
   return [studentId, need.topicId ? `topic:${need.topicId}` : `need:${need.id}`, resource.kind, resource.id].join(':');
+}
+
+async function loadTeacherTopicNegatives(): Promise<EventRow[]> {
+  const { data, error } = await requireSupabase().auth.getSession();
+  if (error || !data.session) return [];
+  const response = await fetch(hostingApiUrl('/api/teacher-relevance-feedback?mode=topic-negative-samples'), {
+    headers: { Authorization: `Bearer ${data.session.access_token}` }, cache: 'no-store',
+  });
+  if (!response.ok) return [];
+  const { rows } = await response.json() as { rows: EventRow[] };
+  return rows.map((row) => ({ ...row, event_type: 'wrong_topic' }));
 }
 
 export async function loadTeacherRelevanceFeedback(studentId: string): Promise<Set<string>> {

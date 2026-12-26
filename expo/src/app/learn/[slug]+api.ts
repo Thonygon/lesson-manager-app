@@ -1,3 +1,4 @@
+import { seasonKeys, seasons } from '../../lib/seasons';
 import { cardThumbnail } from '../../server/card-thumbnail';
 import { lessonPurposeOption } from '../../lib/lesson-purpose';
 import shell from '../../lib/public-shell.json';
@@ -444,7 +445,7 @@ export async function GET(request: Request) {
         { headers: { ...headers, 'Content-Type': 'application/xml; charset=utf-8' } });
     }
     if (slug === 'topics') return page(slug,'Study by topic','Choose English or Spanish and your level to start with a short activity. Browse the full catalog for individual materials.',
-      '<a class="action" href="https://masterclassio.com/resources/">Browse all resources</a><section><h2>English practice</h2><div class="tiles">'+workshopLinks('english')+'</div></section><section><h2>Spanish practice</h2><div class="tiles">'+workshopLinks('spanish')+'</div></section><section><h2>By subject and CEFR level</h2><nav>'+collectionLinks+'</nav></section><section><h2>Public materials</h2><nav>'+keys.map(kind => link(kind,kinds[kind][1])).join('')+'</nav></section><section><h2>Teacher tools</h2><nav>'+software.map(group => link(group.en[0],group.en[1])).join('')+'</nav><div class="tiles">'+guideLinks+'</div><p>'+link(translations.es['ai-lesson-planner'][0],'Herramientas en español')+' · '+link(translations.tr['ai-lesson-planner'][0],'Türkçe araçlar')+'</p></section><aside><h2>Private lessons in Istanbul</h2><nav>'+lessonLinks+'</nav></aside>', 'CollectionPage');
+      '<a class="action" href="https://masterclassio.com/resources/">Browse all resources</a><section><h2>English practice</h2><div class="tiles">'+workshopLinks('english')+'</div></section><section><h2>Spanish practice</h2><div class="tiles">'+workshopLinks('spanish')+'</div></section><section><h2>By subject and CEFR level</h2><nav>'+collectionLinks+'</nav></section><section><h2>Public materials</h2><nav>'+keys.map(kind => link(kind,kinds[kind][1])).join('')+'</nav></section><section><h2>Seasonal collections</h2><nav>'+seasonKeys.map(key=>'<a href="/'+key+'">'+escapeHtml(seasons[key][0])+'</a>').join('')+'</nav></section><section><h2>Teacher tools</h2><nav>'+software.map(group => link(group.en[0],group.en[1])).join('')+'</nav><div class="tiles">'+guideLinks+'</div><p>'+link(translations.es['ai-lesson-planner'][0],'Herramientas en español')+' · '+link(translations.tr['ai-lesson-planner'][0],'Türkçe araçlar')+'</p></section><aside><h2>Private lessons in Istanbul</h2><nav>'+lessonLinks+'</nav></aside>', 'CollectionPage');
     if (Object.hasOwn(collections,slug) || Object.hasOwn(workshops,slug)) {
       const [subject,level] = slug.split('-');
       const [activity,example,prompt] = workshops[slug] || [];

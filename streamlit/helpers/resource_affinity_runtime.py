@@ -104,7 +104,7 @@ def _profile_text_for_candidate(row: dict[str, Any], kind: Any) -> str:
         f"Level: {level}",
         f"Learner stage: {_clean_text(row.get('learner_stage'))}",
         f"Topic: {_clean_text(row.get('topic'))}",
-        f"Subtype: {_clean_text(row.get('worksheet_type') or row.get('lesson_purpose') or row.get('exam_length'))}",
+        f"Subtype: {_clean_text(row.get('worksheet_type') or row.get('lesson_purpose') or row.get('exam_length') or row.get('exercise_type'))}",
         f"Description: {_clean_text(row.get('description') or row.get('program_overview'))}",
     ]
     exercise_types = row.get("exercise_types") or []

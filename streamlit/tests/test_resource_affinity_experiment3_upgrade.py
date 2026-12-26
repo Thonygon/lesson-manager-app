@@ -230,6 +230,26 @@ class ResourceAffinityExperiment3UpgradeTests(unittest.TestCase):
         video = profiles[profiles["resource_key"] == "video:video1"].iloc[0].to_dict()
         self.assertEqual("en", video["language"])
 
+    def test_oral_presentations_enter_affinity_training_with_metadata_only(self):
+        def fake_fetch(table, columns, page_size=500):
+            if table != "oral_presentations":
+                return _select_columns(_rows_for_table(table), columns)
+            self.assertNotIn("oral_data", columns)
+            self.assertIn("exercise_type", columns)
+            return [{"id": 19, "title": "Ask for directions", "topic": "Directions",
+                     "subject": "Spanish", "exercise_type": "role_play", "status": "active",
+                     "student_material_language": "es", "is_public": True}]
+
+        with patch.object(affinity_eval, "_fetch_all_rows", side_effect=fake_fetch):
+            profiles, _, _, _ = affinity_eval.extract_resource_profiles()
+
+        key = resource_affinity_runtime.resource_key_for("oral_presentation", 19)
+        oral = profiles.loc[profiles["resource_key"] == key].iloc[0]
+        self.assertEqual(oral["resource_role"], "candidate_resource")
+        self.assertEqual(oral["resource_type_normalized"], "oral_presentation")
+        self.assertEqual(oral["subtype"], "role_play")
+        self.assertIn("Directions", oral["profile_text"])
+
     def test_extraction_does_not_fetch_large_json_when_excerpt_view_unavailable(self):
         calls = []
 

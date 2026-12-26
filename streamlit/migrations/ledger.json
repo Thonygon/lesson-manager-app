@@ -140,6 +140,8 @@
     {"name": "document_export_quota.sql", "sha256": "d2b851d7f8568d1ce1f092f888ffca618f5887dbab474818f2c650211e7e6ba6"},
     {"name": "security_incident_casework.sql", "sha256": "0644e13134dd3a60dd7b9bf284153640a100e0a55a12578f5a468fef92dbc100"},
     {"name": "backfill_word_export_plan_defaults.sql", "sha256": "fe4f24bb541a94bdb682e8f384aa82054cd89ebfab88272556cf4a77fef0628d"},
-    {"name": "oral_assignment_student_snapshot.sql", "sha256": "c917178096fcfd47e1474836bcf930fa828d70af5f1c935d544f64545be2f29a"}
+    {"name": "oral_assignment_student_snapshot.sql", "sha256": "c917178096fcfd47e1474836bcf930fa828d70af5f1c935d544f64545be2f29a"},
+    {"name": "oral_teacher_relevance_training.sql", "sha256": "7ef946614ddebdad77039615ac96d7fe086bc0ee28c92b55d84d4e96b7b2e512"},
+    {"name": "add_season_override.sql", "sha256": "9af70fb96b6ecea454561bd9a6ca8d19a711f43a2f6105bb035860d5dd6e2f2e"}
   ]
 }

@@ -517,3 +517,12 @@ export async function assignResource(input: { resource: PublicResource; detail: 
   if ((kind === 'worksheet' || kind === 'exam') && !hasUsablePracticeQuestions(materialFromAssignment({ assignment_type: typeMap[kind], content_snapshot: snapshot }))) throw new Error('resources.assignmentContentUnavailable');
   const { error } = await client.from('teacher_assignments').insert({ link_id: input.connection.id, subject_scope_id: scope.id, teacher_id: uid, student_id: input.connection.student_id, assignment_type: typeMap[kind], source_type: sourceMap[kind], source_record_id: numericSourceId, title: input.resource.title, subject_key: canonicalSubjectKey(scope.subject_key || normalizedSubject), subject_label: canonicalSubjectLabel(scope.subject_label || input.resource.subject), topic: input.resource.topic || '', teacher_note: input.teacherNote?.trim() || '', content_snapshot: snapshot, status: 'assigned', due_at: input.dueDate ? new Date(`${input.dueDate}T00:00:00Z`).toISOString() : null, assigned_at: now, created_at: now, updated_at: now }); if (error) throw error;
 }
+
+export async function updateSeasonOverride(kind: PublicResourceKind, id: string, value: import('../lib/seasons').Season | 'none' | null) {
+  const client = requireSupabase();
+  const { data: session, error: authError } = await client.auth.getUser();
+  if (authError || !session.user) throw authError ?? new Error('Sign in again.');
+  const {data,error} = await client.from(DEFINITIONS[kind].table)
+    .update({season_override:value}).eq('id',id).eq('user_id',session.user.id).select('id').maybeSingle();
+  if (error || !data) throw error ?? new Error('Resource unavailable.');
+}

@@ -18,6 +18,7 @@ from helpers.recommendation_models import (
     _load_teacher_material_activity_rows,
     _load_teacher_recommendation_events,
     _norm_key,
+    _resource_id_key,
     _score_linear_model,
     _safe_float,
     _tokenize,
@@ -27,6 +28,7 @@ from helpers.recommendation_models import (
     topic_resource_alignment_features,
 )
 from helpers.student_recommendation_ml import _clamp, _compute_metrics
+from helpers.quality_feedback import load_teacher_topic_negatives
 from helpers.recommendation_governance import heuristic_fallback_enabled
 
 
@@ -502,6 +504,7 @@ def score_teacher_recommendation_objective(candidate: dict[str, Any], *, teacher
 def _teacher_event_target(row: dict[str, Any]) -> float:
     event_type = _norm_key(row.get("event_type"))
     score_map = {
+        "wrong_topic": 0.0,
         "prefill": 0.2,
         "resource_opened": 0.32,
         "resource_assigned": 0.55,
@@ -536,6 +539,7 @@ def _base_teacher_weights() -> dict[str, float]:
         "kind_worksheet": 0.26,
         "kind_exam": 0.14,
         "kind_video": 0.18,
+        "kind_oral_presentation": 0.18,
         "bucket_next_topic": 0.20,
         "bucket_review": 0.26,
         "bucket_pending_gap": 0.18,
@@ -602,7 +606,10 @@ def build_teacher_recommendation_samples(
 ) -> list[dict[str, Any]]:
     safe_teacher_id = str(teacher_id or get_current_user_id() or "").strip()
     feed_profile = dict(teacher_profile.get("feed_profile") or {})
-    recommendation_rows = _load_teacher_recommendation_events(safe_teacher_id)
+    recommendation_rows = [
+        *_load_teacher_recommendation_events(safe_teacher_id),
+        *load_teacher_topic_negatives(safe_teacher_id, _history_cutoff_iso()),
+    ]
     activity_rows = _load_teacher_material_activity_rows(safe_teacher_id)
 
     samples: list[dict[str, Any]] = []
@@ -649,7 +656,7 @@ def build_teacher_recommendation_samples(
                     "topic_kind_prior": _safe_float(topic_features.get("topic_kind_prior"), 0.0),
                     "topic_match_ambiguity": _safe_float(topic_features.get("topic_match_ambiguity"), 0.0),
                 },
-                "source": "recommendation_event",
+                "source": "teacher_wrong_topic" if row.get("event_type") == "wrong_topic" else "recommendation_event",
             }
         )
 

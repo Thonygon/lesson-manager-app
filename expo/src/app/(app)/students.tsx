@@ -25,7 +25,7 @@ import { assignResource, getResourceDetail } from '@/services/resource-library';
 import { buildTeacherObjectiveRecommendations, loadTeacherObjectiveModel, type TeacherObjectiveRecommendation } from '@/services/teacher-objective-recommendations';
 import { loadTeacherRecommendationModel, loadTeacherRecommendationResourcePool, loadTeacherRelevanceFeedback, rankTeacherResources, recordTeacherObjectiveExposures, recordTeacherRecommendationAction, recordTeacherRecommendationExposures, saveTeacherRelevanceFeedback, teacherFeedbackKey, type RecommendationModel } from '@/services/teacher-recommendations';
 import { learnedRecommendationApproved } from '@/services/recommendation-governance';
-import { getPythonAffinityModel, scorePythonResourceAffinityBatch } from '@/services/python-models';
+import { getPythonAffinityModel, scorePythonResourceAffinityBatch, type PythonAffinityKind } from '@/services/python-models';
 import { addressTeacherPracticeRequest, archiveTeacherAssignment, archiveTeacherConnection, getAssignedResourceKeys, getStudentLearningWorkspace, getTeacherConnections, respondToTeacherConnection, restoreTeacherAssignment, setTeacherProgramTopicProgress, type StudentLearningWorkspace, type TeacherConnection } from '@/services/teacher-students';
 import { colors } from '@/theme';
 
@@ -162,7 +162,7 @@ function LearningView({ workspace, studentName, linkedStudentId, rosterStudentId
         for (let offset = 0; offset < candidates.length && active; offset += 100) {
           const chunk = candidates.slice(offset, offset + 100);
           const batch = await scorePythonResourceAffinityBatch(chunk.map(({ recommendation, resource }) => ({
-            kind: resource.kind as 'plan' | 'video' | 'worksheet' | 'exam', resourceId: Number(resource.id),
+            kind: resource.kind as PythonAffinityKind, resourceId: Number(resource.id),
             context: { topic: recommendation.topic, objective: recommendation.objective || '', focus_kind: recommendation.focus, subject: recommendation.subject, learner_stage: recommendation.stage || '', level_or_band: recommendation.level || '' },
           })));
           chunk.forEach(({ recommendation, resource }, index) => {
@@ -201,6 +201,9 @@ function LearningView({ workspace, studentName, linkedStudentId, rosterStudentId
       setLastRejectionByCard((current) => new Map(current).set(cardKey, { exposureId, contextKey }));
       setSelectedResourceKey(''); setRejectingResource(null);
       setActionMessage(t('students.recommendationHidden'));
+      if (reason === 'wrong_topic' && learnedRecommendationApproved('teacher_resources')) {
+        await loadTeacherRecommendationModel().then(setRecommendationModel).catch(() => {});
+      }
     } catch (error) { setActionMessage(error instanceof Error ? error.message : t('students.recommendationFeedbackUnavailable')); }
     finally { setResourceActionBusy(false); }
   };
@@ -217,6 +220,9 @@ function LearningView({ workspace, studentName, linkedStudentId, rosterStudentId
         return next;
       });
       setActionMessage(t('students.recommendationRestored'));
+      if (learnedRecommendationApproved('teacher_resources')) {
+        await loadTeacherRecommendationModel().then(setRecommendationModel).catch(() => {});
+      }
     } catch (error) { setActionMessage(error instanceof Error ? error.message : t('students.recommendationFeedbackUnavailable')); }
     finally { setResourceActionBusy(false); }
   };
@@ -373,7 +379,7 @@ function LearningView({ workspace, studentName, linkedStudentId, rosterStudentId
                   {selected ? <View style={styles.recommendationResourceActions}>
                     <Button disabled={resourceActionBusy || assigned || !(connection || activeConnection)} onPress={() => void assignRecommendedResource(recommendation, resource, exposureId)}>{assigned ? t('students.recommendationAssigned') : t('resources.assignToStudent')}</Button>
                     {resource.kind !== 'video' && resource.kind !== 'oral_presentation' ? <><Button secondary disabled={resourceActionBusy} onPress={() => void downloadRecommendedResource(resource, 'pdf')}>{t('common.downloadPdf')}</Button><Button secondary disabled={resourceActionBusy} onPress={() => void downloadRecommendedResource(resource, 'docx')}>{t('common.downloadWord')}</Button></> : null}
-                    <Button secondary disabled={resourceActionBusy || !exposureId} onPress={() => setRejectingResource({ recommendation, resource, exposureId })}>{t('students.notRelevant')}</Button>
+                    <Button secondary disabled={resourceActionBusy || !exposureId} onPress={() => { setActionMessage(''); setRejectingResource({ recommendation, resource, exposureId }); }}>{t('students.notRelevant')}</Button>
                   </View> : null}
                 </View>;
               })}</View>
@@ -392,6 +398,7 @@ function LearningView({ workspace, studentName, linkedStudentId, rosterStudentId
         <View style={styles.relevanceModalBackdrop}><View style={styles.relevanceModal} accessibilityRole="alert">
           <Text style={styles.recommendationTitle}>{t('students.notRelevantQuestion')}</Text>
           <Text style={styles.recommendationBody}>{rejectingResource?.resource.title}</Text>
+          {actionMessage ? <Text accessibilityRole="alert" style={styles.actionMessage}>{actionMessage}</Text> : null}
           <Button disabled={resourceActionBusy} onPress={() => void rejectResource('wrong_topic')}>{t('students.wrongTopic')}</Button>
           <Button secondary disabled={resourceActionBusy} onPress={() => void rejectResource('student_unfit')}>{t('students.studentUnfit')}</Button>
           <Button secondary disabled={resourceActionBusy} onPress={() => setRejectingResource(null)}>{t('common.cancel')}</Button>

@@ -4,9 +4,11 @@
     "table": "Admin workspace helpers receive the relation from their caller in the same module.",
     "resource.table": "Admin publishing uses the relation from the resource conversion result.",
     "String(move.published_table)": "Admin rollback and archive use the relation recorded for the published resource.",
-    "resourceTable[kind]": "Practice regrading chooses the relation for the resource type."
+    "resourceTable[kind]": "Practice regrading chooses the relation for the resource type.",
+    "types[kind][0]": "Seasonal discovery selects from the fixed public teaching-resource table map."
   },
   "modules": {
+    "expo/src/server/season-library.ts": ["types[kind][0]"],
     "expo/src/app/api/admin-access+api.ts": [
       "'plans'",
       "'profiles'",

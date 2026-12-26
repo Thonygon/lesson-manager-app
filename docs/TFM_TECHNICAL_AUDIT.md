@@ -1,5 +1,9 @@
 # Auditoría académica de Classio para el TFM
 
+## 2026-12-26 · Presentaciones orales en afinidad y etiquetas supervisadas
+
+Las presentaciones orales entran al catálogo de afinidad mediante título, tema, materia, nivel, etapa, idioma y tipo de ejercicio. La vista restringida de muestras permite usar rechazos activos `wrong_topic` en la preparación del clasificador docente cuando el recurso es público y está vinculado a un tema de programa. Se excluyen los rechazos deshechos, los de adecuación al alumno y las exposiciones con una asignación contradictoria. Tras aplicar la migración había cero muestras orales elegibles, por lo que la prueba de etiqueta negativa usó datos sintéticos. La afinidad no supervisada ajusta similitud de perfiles. Su revisión técnica no reemplaza la evaluación pedagógica independiente ni la aprobación operativa.
+
 **Corte de código para lanzamiento oficial, 27-11-2026:** los gates de equidad, aprobación humana y fallback heurístico siguen cerrados en código. La ausencia de juicios independientes mantiene el modelo aprendido en `hold`; las pruebas OE1–OE3 y la ejecución del laboratorio desde Expo no bloquean la oferta actual si no se promete ranking aprendido ni se publican afirmaciones empíricas. Este corte no ejecutó ensayos con cuentas reales. Los pendientes operativos de producción pertenecen al [registro único](AUDITORIAS_ESTADO_2026-10-22.md#reconciliación-de-código-para-lanzamiento-oficial--27-11-2026).
 
 ## Reconciliación de evidencia — 06-11-2026

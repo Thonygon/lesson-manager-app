@@ -70,6 +70,28 @@ async function main() {
   assert.equal(feedback.context_key, 'student-1:topic:4:plan:8');
   assert.equal(feedback.reason, 'wrong_topic');
   assert.equal(written.find((item) => item.table === 'classio_teacher_relevance_feedback_events').value.action, 'rejected');
+  rows.oral_presentations[0].is_public = true;
+  rows.resource_exposures.push({
+    ...rows.resource_exposures[0], exposure_id: 'exposure-oral', resource_type: 'oral_presentation', resource_id: '19',
+  });
+  const oralResult = await relevance.POST(post({ exposureId: 'exposure-oral', action: 'reject', reason: 'wrong_topic' }));
+  assert.equal(oralResult.status, 200);
+  assert.equal((await oralResult.json()).contextKey, 'student-1:topic:4:oral_presentation:19');
+  const oralFeedback = written.find((item) => item.table === 'classio_teacher_relevance_feedback' && item.value.resource_type === 'oral_presentation').value;
+  rows.classio_teacher_relevance_feedback.push({ ...oralFeedback, id: 8 });
+  const hidden = await relevance.GET(new Request('https://classio.test/api/teacher-relevance-feedback?studentId=student-1'));
+  assert.equal((await hidden.json()).rows[0].context_key, oralFeedback.context_key);
+  assert.equal((await relevance.POST(post({ exposureId: 'exposure-oral', action: 'undo' }))).status, 200);
+  assert.equal(written.at(-1).value.action, 'undone');
+  assert.equal(written.at(-2).value.active, false);
+  rows.resource_exposures.push({ ...rows.resource_exposures.at(-1), exposure_id: 'foreign-oral', teacher_id: 'teacher-2' });
+  assert.equal((await relevance.POST(post({ exposureId: 'foreign-oral', action: 'reject', reason: 'wrong_topic' }))).status, 404);
+
+  const sample = { teacher_id: 'teacher-1', resource_kind: 'oral_presentation', resource_record_id: '19', created_at: new Date().toISOString() };
+  rows.classio_teacher_topic_negative_samples = [sample, { ...sample, teacher_id: 'teacher-2' }];
+  const negatives = await relevance.GET(new Request('https://classio.test/api/teacher-relevance-feedback?mode=topic-negative-samples&teacherId=teacher-2'));
+  assert.equal(negatives.status, 200);
+  assert.deepEqual((await negatives.json()).rows, [sample], 'the authenticated teacher scopes the sample read');
   console.log('Quality feedback route fixtures passed.');
 }
 void main();

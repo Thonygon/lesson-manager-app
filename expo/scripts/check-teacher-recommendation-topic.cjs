@@ -60,5 +60,26 @@ const resource = (id, kind = 'worksheet') => ({ id: String(id), kind, title: `Re
   const unavailable = await loadTeacherRecommendationModel();
   assert.deepEqual(calls, ['learning_program_recommendation_events']);
   assert.equal(unavailable.weights.bias, -0.2);
+  const oral = resource(5, 'oral_presentation');
+  const sameIdWorksheet = resource(5);
+  const need = { id: 'travel', subject: 'Math', topic: 'Fractions', priority: 'high', topicId: 42 };
+  const hidden = new Set(['student-1:topic:42:oral_presentation:5']);
+  assert.deepEqual(rankTeacherResources([oral, sameIdWorksheet], need, baseline, undefined, hidden, 'student-1').map(({ resource }) => resource.kind), ['worksheet']);
+  assert.equal(rankTeacherResources([oral], need, baseline, undefined, hidden, 'student-2').length, 1);
+  hidden.clear();
+  assert.equal(rankTeacherResources([oral], need, baseline, undefined, hidden, 'student-1').length, 1);
+
+  client.auth.getSession = async () => ({ data: { session: { access_token: 'fixture' } } });
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    assert.equal(url, '/api/teacher-relevance-feedback?mode=topic-negative-samples');
+    return Response.json({ rows: [{ resource_kind: 'oral_presentation', resource_record_id: '5', learning_program_topic_id: 42, recommendation_bucket: 'review', recommendation_focus_kind: 'needs_practice' }] });
+  };
+  try {
+    const trained = await loadTeacherRecommendationModel();
+    assert.equal(trained.priors.kind.oral_presentation, 0);
+    assert.ok(trained.weights.kind_oral_presentation < baseline.weights.kind_oral_presentation);
+  } finally { globalThis.fetch = originalFetch; }
+
   process.stdout.write('Teacher recommendation topic evidence fixture passed.\n');
 })().catch((error) => { console.error(error); process.exitCode = 1; });

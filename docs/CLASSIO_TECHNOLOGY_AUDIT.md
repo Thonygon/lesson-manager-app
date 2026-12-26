@@ -1,5 +1,19 @@
 # Auditoría tecnológica de Classio
 
+## 2026-12-26 · Rechazos del recomendador y colecciones estacionales
+
+Supabase registra las migraciones `oral_teacher_relevance_training.sql` y `add_season_override.sql`. Se verificaron la columna estacional en las seis tablas, la vista de muestras negativas y la ausencia de permiso de lectura directa para usuarios autenticados. Las presentaciones orales usan el rechazo contextual y el historial de supervisión de los demás recursos. La vista solo aporta metadatos de rechazos activos por tema incorrecto sobre recursos públicos y vinculados a un tema del programa. La comprobación tras la migración registró cero muestras orales elegibles.
+
+El código de afinidad y la API Python ya admiten presentaciones orales. La activación de un nuevo artefacto conserva los controles de revisión humana, integridad y registro aprobado. Los datos de entrenamiento se conservan fuera del repositorio. Pasaron las pruebas dirigidas de ocultar, deshacer, consulta de muestras, los controles de las colecciones y la exportación web.
+
+## Colecciones estacionales · Validación local
+
+Seis rutas consultan la biblioteca pública y clasifican los recursos por palabras clave en inglés, español y turco. Se excluyen recursos privados y archivados. Las colecciones vacías se marcan con noindex.
+
+La prueba local encontró 10 recursos en Navidad y 4 en Año Nuevo. Se verificaron las 10 imágenes y los enlaces de ambos carruseles navideños. Pasaron la exportación web, TypeScript y las pruebas de biblioteca, edición y temporadas.
+
+La migración add_season_override.sql está aplicada y habilita la selección o exclusión manual por el propietario. La clasificación automática funciona sin esa migración.
+
 ## 2026-12-22 · Lectura móvil de recursos
 
 Las fichas 434 y 436 mostraban el vocabulario en las cinco columnas de exportación. La vista usa ahora una lista por debajo de 560 px y columnas flexibles en pantallas mayores. El visor público móvil elimina el marco exterior. Se mantienen los archivos PDF y Word. Pasaron TypeScript, ESLint, exportación web y las pruebas de biblioteca y apertura de recursos.

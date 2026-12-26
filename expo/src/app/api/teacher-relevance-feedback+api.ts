@@ -1,6 +1,6 @@
 import { authorizeQualityFeedback, feedbackJson, insertRow, readRows, upsertRow } from '../../server/quality-feedback-api';
 
-const tables: Record<string, string> = { plan: 'lesson_plans', worksheet: 'worksheets', exam: 'quick_exams', video: 'videos' };
+const tables: Record<string, string> = { plan: 'lesson_plans', worksheet: 'worksheets', exam: 'quick_exams', video: 'videos', oral_presentation: 'oral_presentations' };
 const reasons = new Set(['wrong_topic', 'student_unfit']);
 const clean = (value: unknown, max = 240) => String(value ?? '').trim().slice(0, max);
 
@@ -8,7 +8,15 @@ export async function GET(request: Request) {
   try {
     const auth = await authorizeQualityFeedback(request);
     if ('error' in auth) return auth.error;
-    const studentId = clean(new URL(request.url).searchParams.get('studentId'), 80);
+    const params = new URL(request.url).searchParams;
+    if (params.get('mode') === 'topic-negative-samples') {
+      const cutoff = new Date(Date.now() - 180 * 86400000).toISOString();
+      const rows = await readRows(auth.base, auth.serverKey, 'classio_teacher_topic_negative_samples', {
+        teacher_id: `eq.${auth.userId}`, created_at: `gte.${cutoff}`, order: 'created_at.desc',
+      }, 'resource_kind,resource_record_id,learning_program_topic_id,recommendation_bucket,recommendation_focus_kind,created_at', 500);
+      return feedbackJson({ rows });
+    }
+    const studentId = clean(params.get('studentId'), 80);
     if (!studentId) return feedbackJson({ error: 'Choose a student.' }, 400);
     const rows = await readRows(auth.base, auth.serverKey, 'classio_teacher_relevance_feedback', { teacher_id: `eq.${auth.userId}`, student_id: `eq.${studentId}`, active: 'eq.true', order: 'updated_at.desc' }, 'context_key,resource_type,resource_id,topic_id,recommendation_id,reason,resource_updated_at', 1000);
     return feedbackJson({ rows });

@@ -58,6 +58,10 @@ RESOURCE_TABLE_SPECS = {
         "videos",
         "id,user_id,title,subject,custom_subject_name,topic,description,learner_stage,level_or_band,student_material_language,is_public,status,created_at,updated_at",
     ),
+    "oral_presentation": (
+        "oral_presentations",
+        "id,user_id,title,subject,topic,learner_stage,level_or_band,exercise_type,plan_language,student_material_language,is_public,status,created_at,updated_at",
+    ),
     "lesson_plan": (
         "lesson_plans",
         "id,user_id,title,subject,topic,learner_stage,level_or_band,lesson_purpose,source_type,planner_mode,author_name,subject_display,plan_language,student_material_language,is_public,status,created_at,updated_at,plan_json",
@@ -86,7 +90,7 @@ RESOURCE_TABLE_FALLBACK_SPECS = {
 RESOURCE_CONTENT_EXCERPT_TABLE = "resource_affinity_content_excerpts"
 RESOURCE_CONTENT_EXCERPT_COLUMNS = "resource_type,resource_id,content_excerpt,content_excerpt_source,content_excerpt_char_count"
 
-MATERIAL_KINDS = {"worksheet", "exam", "video", "lesson_plan", "program", "program_topic"}
+MATERIAL_KINDS = {"worksheet", "exam", "video", "oral_presentation", "lesson_plan", "program", "program_topic"}
 PROFILE_COLUMNS = [
     "resource_key",
     "resource_type",
@@ -446,7 +450,7 @@ def build_resource_profile(row: dict[str, Any], resource_type: str) -> dict[str,
     stage = _field(row, "learner_stage")
     topic = _field(row, "topic")
     title = _field(row, "title")
-    subtype = _field(row, "worksheet_type", "exam_length", "lesson_purpose", "planner_mode", "source_type")
+    subtype = _field(row, "worksheet_type", "exam_length", "lesson_purpose", "exercise_type", "planner_mode", "source_type")
     if resource_type == "program_topic":
         subtype = _clean_text("program_topic " + subtype).strip()
     language = _resource_language(row)
