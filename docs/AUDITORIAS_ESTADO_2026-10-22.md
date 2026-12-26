@@ -9,6 +9,10 @@
 | **Paridad Expo–Streamlit** | [Checklist y aceptación](parity/CLASSIO_EXPO_PARITY_CHECKLIST.md) | Qué flujo de Expo reproduce el comportamiento de Streamlit y cuál requiere pruebas o servicio adicional. |
 | **Académica** | [Auditoría TFM](TFM_TECHNICAL_AUDIT.md), con [reproducibilidad ML](TFM_ML_REPRODUCIBILITY.md) | Qué afirmaciones OE1–OE3 están medidas, cuáles son experimentales y cuáles son solo funcionalidad implementada. |
 
+## 2026-12-26 · KMeans k=24 en la API de Python
+
+La API de Python en Render cargó `2b177dfc886d` (KMeans k=24) y ML Lab lo confirmó con una sesión autenticada. [Auditoría tecnológica](CLASSIO_TECHNOLOGY_AUDIT.md#2026-12-26--kmeans-k24-en-la-api-de-python) · [Auditoría TFM](TFM_TECHNICAL_AUDIT.md#2026-12-26--kmeans-k24-en-la-api-de-python).
+
 ## 2026-12-26 · Recomendaciones orales y temporadas
 
 Se aplicaron y verificaron en Supabase las migraciones de relevancia oral y selección estacional. El rechazo por tema incorrecto entra en la preparación de muestras supervisadas cuando es público, activo y está vinculado a un tema curricular. La validación posterior registró cero muestras orales elegibles. La incorporación al catálogo de afinidad usa metadatos. El modelo en producción requiere revisión y registro aprobados. [Auditoría tecnológica](CLASSIO_TECHNOLOGY_AUDIT.md#2026-12-26--rechazos-del-recomendador-y-colecciones-estacionales) · [Auditoría TFM](TFM_TECHNICAL_AUDIT.md)

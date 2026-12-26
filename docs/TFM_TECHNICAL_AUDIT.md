@@ -1,5 +1,9 @@
 # Auditoría académica de Classio para el TFM
 
+## 2026-12-26 · KMeans k=24 en la API de Python
+
+La ejecución `2b177dfc886d` seleccionó KMeans k=24 sobre 1.016 perfiles, incluidas 18 presentaciones orales. El registro conserva `EXPLORATORY_SEMANTIC_AFFINITY` y `CANDIDATE_FOR_SHADOW_TESTING`. La carga autenticada en Python quedó verificada. La evaluación independiente, la comparación contra el ranking local y la revisión requerida para promover el recomendador siguen pendientes de verificación.
+
 ## 2026-12-26 · Presentaciones orales en afinidad y etiquetas supervisadas
 
 Las presentaciones orales entran al catálogo de afinidad mediante título, tema, materia, nivel, etapa, idioma y tipo de ejercicio. La vista restringida de muestras permite usar rechazos activos `wrong_topic` en la preparación del clasificador docente cuando el recurso es público y está vinculado a un tema de programa. Se excluyen los rechazos deshechos, los de adecuación al alumno y las exposiciones con una asignación contradictoria. Tras aplicar la migración había cero muestras orales elegibles, por lo que la prueba de etiqueta negativa usó datos sintéticos. La afinidad no supervisada ajusta similitud de perfiles. Su revisión técnica no reemplaza la evaluación pedagógica independiente ni la aprobación operativa.

@@ -1,5 +1,9 @@
 # Auditoría tecnológica de Classio
 
+## 2026-12-26 · KMeans k=24 en la API de Python
+
+Render fijó `2b177dfc886d` (KMeans k=24) y configuró el acceso privado al paquete en Supabase. Se verificaron los hashes de sus diez archivos. Tras el nuevo despliegue, ML Lab confirmó mediante una solicitud autenticada que la API de Python cargó esa ejecución. El recomendador docente de Expo sigue en modo local mientras se localizan la evaluación independiente y la decisión de promoción exigidas por la política.
+
 ## 2026-12-26 · Rechazos del recomendador y colecciones estacionales
 
 Supabase registra las migraciones `oral_teacher_relevance_training.sql` y `add_season_override.sql`. Se verificaron la columna estacional en las seis tablas, la vista de muestras negativas y la ausencia de permiso de lectura directa para usuarios autenticados. Las presentaciones orales usan el rechazo contextual y el historial de supervisión de los demás recursos. La vista solo aporta metadatos de rechazos activos por tema incorrecto sobre recursos públicos y vinculados a un tema del programa. La comprobación tras la migración registró cero muestras orales elegibles.
